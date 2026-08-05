@@ -1,5 +1,5 @@
 plugins {
-    id("fabric-loom") version "1.15.5"
+    id("fabric-loom") version "1.17.17"
     `java-library`
 }
 
@@ -16,15 +16,22 @@ repositories {
     maven("https://maven.fabricmc.net")
     maven("https://maven.terraformersmc.com/releases")
     maven("https://maven.shedaniel.me/")
+    mavenCentral()
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:1.21.11")
-    mappings("net.fabricmc:yarn:1.21.11+build.4:v2")
-    modImplementation("net.fabricmc:fabric-loader:0.19.0")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11")
-    modCompileOnly("com.terraformersmc:modmenu:17.0.0")
-    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:21.11.153")
+    minecraft("com.mojang:minecraft:26.2")
+    // Neither Yarn nor Mojang's own client_mappings/server_mappings are published for the 26.x
+    // version line yet — Loom's officialMojangMappings() has nothing to find, and even mirroring
+    // Skyblocker/Fabric API's own "omit mappings() entirely" build setup still throws
+    // "Configuration 'mappings' has no dependencies" here (see SSBUX's sibling 26.2-port branch for
+    // the full investigation) — there's a missing piece not visible in their public repos. Kept as
+    // the closest-known-working config for whenever that gets resolved; this project's own source
+    // hasn't been touched for 26.2 at all yet either.
+    modImplementation("net.fabricmc:fabric-loader:0.19.3")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:0.156.0+26.2")
+    modCompileOnly("com.terraformersmc:modmenu:20.0.1")
+    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:26.2.155")
 }
 
 tasks.withType<JavaCompile> {
