@@ -1,0 +1,109 @@
+package com.example.sbadditions.modules;
+
+import com.example.sbadditions.SBAdditionsConfig;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+
+/** Always-on progress bars for active Material Goals — the Goal screen is for managing them, this is for glancing at them. */
+public class MaterialGoalHud {
+
+    private static final int BAR_W = 180;
+    private static final int BAR_H = 12;
+    private static final int ROW_H = BAR_H + 4;
+
+    private static boolean dragging    = false;
+    private static double  dragOffsetX = 0;
+    private static double  dragOffsetY = 0;
+
+    @SuppressWarnings("deprecation")
+    public static void init() {
+        HudRenderCallback.EVENT.register(MaterialGoalHud::render);
+    }
+
+    private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (!cfg.materialGoalsHudEnabled || cfg.materialGoals.isEmpty()) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
+
+        List<MaterialGoalTracker.Progress> progress = MaterialGoalTracker.computeAll(mc);
+        if (progress.isEmpty()) return;
+
+        var tr = mc.textRenderer;
+        float scale = cfg.materialGoalsHudScale <= 0 ? 1.0f : cfg.materialGoalsHudScale;
+        int padX = 5, padY = 4;
+        int innerW = BAR_W;
+        for (var p : progress) {
+            String label = p.chain().id() + " (" + p.tier().id() + "): "
+                + fmt(p.currentInTier()) + "/" + fmt(p.targetInTier());
+            innerW = Math.max(innerW, tr.getWidth(label));
+        }
+        int boxW = innerW + padX * 2;
+        int boxH = ROW_H * progress.size() + padY * 2 + tr.fontHeight * progress.size();
+        int scaledW = (int) (boxW * scale);
+        int scaledH = (int) (boxH * scale);
+
+        if (cfg.hudEditMode && mc.currentScreen == null) {
+            long    win  = mc.getWindow().getHandle();
+            boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            double  sc   = mc.getWindow().getScaleFactor();
+            int     mx   = (int) (mc.mouse.getX() / sc);
+            int     my   = (int) (mc.mouse.getY() / sc);
+
+            boolean over = mx >= cfg.materialGoalsHudX && mx <= cfg.materialGoalsHudX + scaledW
+                        && my >= cfg.materialGoalsHudY && my <= cfg.materialGoalsHudY + scaledH;
+
+            if (down && (over || dragging)) {
+                if (!dragging) {
+                    dragOffsetX = mx - cfg.materialGoalsHudX;
+                    dragOffsetY = my - cfg.materialGoalsHudY;
+                    dragging    = true;
+                }
+                int sw = mc.getWindow().getScaledWidth();
+                int sh = mc.getWindow().getScaledHeight();
+                cfg.materialGoalsHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - dragOffsetX)));
+                cfg.materialGoalsHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - dragOffsetY)));
+            } else if (!down && dragging) {
+                dragging = false;
+                SBAdditionsConfig.save();
+            }
+        }
+
+        // Render at local (0,0)-relative coordinates under a translate+scale transform, so the
+        // whole box — including text — scales uniformly instead of just the pixel constants.
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(cfg.materialGoalsHudX, cfg.materialGoalsHudY);
+        ctx.getMatrices().scale(scale);
+
+        ctx.fill(0, 0, boxW, boxH, 0x90000000);
+
+        int rowY = padY;
+        for (var p : progress) {
+            String label = p.chain().id() + " (" + p.tier().id() + "): "
+                + fmt(p.currentInTier()) + "/" + fmt(p.targetInTier())
+                + " (" + (int) (p.fraction() * 100) + "%)";
+            ctx.drawText(tr, label, padX, rowY, 0xFFFFFFFF, true);
+            rowY += tr.fontHeight + 1;
+
+            int barX = padX;
+            int barY = rowY;
+            ctx.fill(barX, barY, barX + BAR_W, barY + BAR_H, 0xFF202020);
+            int fillW = (int) (BAR_W * p.fraction());
+            int barColor = p.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
+            if (fillW > 0) ctx.fill(barX, barY, barX + fillW, barY + BAR_H, barColor);
+            rowY += BAR_H + 3;
+        }
+
+        ctx.getMatrices().popMatrix();
+    }
+
+    private static String fmt(double v) {
+        if (Math.abs(v - Math.round(v)) < 0.05) return String.valueOf(Math.round(v));
+        return String.format("%.1f", v);
+    }
+}

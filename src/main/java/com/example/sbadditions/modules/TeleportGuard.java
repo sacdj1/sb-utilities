@@ -1,0 +1,469 @@
+package com.example.sbadditions.modules;
+
+import com.example.sbadditions.Commands;
+import com.example.sbadditions.SBAdditionsConfig;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.block.Block;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.registry.Registries;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Hypixel staff (and anti-cheat generally) sometimes test a suspected macro/killaura user by
+ * forcibly snapping their camera/position — a legitimate player notices and reacts; a bot running
+ * on autopilot keeps doing whatever it was doing, which is exactly the tell that gets people
+ * banned. That snap arrives over the same packet as any ordinary teleport or respawn (see
+ * TeleportGuardMixin — there's no separate "test" packet to distinguish), so this can't tell a
+ * real staff check apart from a normal teleport command or a portal, and doesn't try to. Instead
+ * it treats every server-forced reposition as "better safe than sorry": briefly force off whatever
+ * automation is configured here and alerts the player, so a check catches you looking normal
+ * rather than mid-autopilot.
+ */
+public class TeleportGuard {
+
+    private static int pauseTicksRemaining = 0;
+    private static final Map<String, String> savedFeatureStates = new LinkedHashMap<>();
+
+    // SkyBlock has plenty of items/abilities that legitimately move/reorient you server-side —
+    // Ender Pearl, Aspect of the End, Wither Impact, Rift Prism, Spirit Leap, warp scrolls, etc.
+    // Every one of those arrives over the exact same packet a real staff camera-test does, so
+    // without filtering, using any of them would trigger this constantly during totally normal
+    // play. Deliberately narrow: only right-clicking while holding an item matching
+    // teleportGuardActionItemPatterns counts — an earlier version matched ANY right-click or
+    // left-click/attack at all, which meant ordinary mining/attacking (constant during actual
+    // gameplay, exactly when a real check is most likely) silently suppressed the guard almost
+    // permanently. Regular mining/combat has nothing to do with teleporting and must never be able
+    // to suppress this.
+    // <p>
+    // Hooked via UseItemCallback/UseBlockCallback (fires synchronously as part of the SAME
+    // input-processing pass that sends the outgoing interact packet), NOT by polling the use key's
+    // isPressed() state once per client tick — a tick-polled version raced against the reposition
+    // packet on a low-latency connection: the server's response could arrive back and fire
+    // onServerReposition() before that tick's own input poll had recorded the click that caused it,
+    // so lastActionTick hadn't been updated yet and the suppression check saw a stale value. The
+    // event-based hook is causally ordered correctly (click recorded -> packet sent -> any
+    // response processed after) regardless of how fast the round trip is.
+    private static int  tickCounter    = 0;
+    private static int  lastActionTick = -100000;
+
+    // Respawning after death ALSO reuses this same position/look packet — with no preceding
+    // right-click/attack to suppress it via the check above. Set directly from TeleportGuardMixin's
+    // onPlayerRespawn hook (fires on the actual PlayerRespawnS2CPacket, which vanilla always sends
+    // BEFORE the follow-up position-sync packet for the same respawn), not inferred by polling
+    // health once per tick — a tick-polled version raced against the reposition on a low-latency
+    // connection: the position packet could arrive and fire onServerReposition() before that tick's
+    // own health poll had noticed the respawn happened, so lastRespawnTick hadn't been updated yet.
+    // Uses its own, more generous window (teleportGuardRespawnSuppressWindowTicks) rather than
+    // sharing the tight action-suppression one — a void/instant death can trigger a FOLLOW-UP
+    // position correction once the new world/chunks finish loading, landing noticeably later than
+    // a simple click's round-trip, so the same tight window that works for clicks was too short
+    // and let that second correction slip through as a false positive.
+    private static int lastRespawnTick = -100000;
+
+    // A SkyBlock death is frequently NOT a clean vanilla death at all — some death causes (fall
+    // into void, certain dungeon/instance deaths) send you straight to a different world (hub, your
+    // island) without ever driving vanilla health to 0 or sending a real PlayerRespawnS2CPacket on
+    // this same connection, so neither of the two respawn signals above fires. That transition IS
+    // still a same-connection level load though — the exact signal Server Swap detection elsewhere
+    // in this mod already uses — so tracking it here too catches this class of death regardless of
+    // whether Hypixel ever sends a "normal" respawn packet for it.
+    private static boolean wasLoadingScreenLastTick = false;
+    private static int lastLevelLoadTick = -100000;
+
+    // Joining (or rejoining) ANY server — including Hypixel's own lobby<->game transitions, which
+    // are full reconnects under the hood, not just a same-connection dimension change — sends its
+    // own initial position sync too, with no preceding action to suppress it via the check above.
+    // Reuses the action-suppression window (tickCounter - lastJoinTick), since "just connected" and
+    // "just clicked something" are the same kind of "there's an ordinary explanation" signal.
+    private static int lastJoinTick = -100000;
+
+    // Teleport PADS (Crystal Hollows/Dwarven Mines fast travel, private island warp pads, ...) are
+    // walked onto, not right-clicked — the held-item check above has nothing to catch there. Polled
+    // once per tick (not event-hooked like the click case) since there's no discrete "activated a
+    // pad" client event to hook. Tracks the tick of the most recent OFF-pad -> ON-pad TRANSITION,
+    // deliberately not "was standing on a pad block this tick" — farming setups often have players
+    // parked on/near pad-tagged blocks continuously for long stretches (not just passing through),
+    // and re-arming on every tick you merely happen to still be standing there would make the guard
+    // permanently blind for as long as you're parked there — exactly wrong, since staff checks
+    // during idle farming ("doing nothing, only a slight camera nudge") are specifically what this
+    // needs to still catch. Bounding it to "arrived recently" keeps genuine pad activations (which
+    // are inherently momentary — you arrive, then get teleported away almost immediately) covered
+    // without creating an indefinite blind spot.
+    private static int lastPadTick = -100000;
+    private static boolean wasOnPadLastTick = false;
+
+    // Set at the end of every successful suppression above, regardless of which specific reason
+    // matched — lets a burst of RELATED follow-up repositions chain off whichever one fired first,
+    // without needing every individual check (pad, action, ...) to separately race against it. This
+    // is what actually covers "landed on a pad via AOTE, and the pad's own follow-up teleport fires
+    // before onTick ever got a chance to notice you standing there": the AOTE teleport suppresses
+    // via the action check and sets this, then the pad's near-immediate follow-up chains off THAT
+    // recent suppression instead of needing its own separate pad-arrival signal. Crucially this only
+    // ever gets set as a side effect of an ALREADY-justified suppression, so it can't itself become a
+    // standalone loophole the way an unconditional "are you currently on a pad" check would.
+    private static int lastSuppressedTick = -100000;
+
+    // Nag-on-arrival tracking for teleportGuardWarnOnMiningIsland/FarmingIsland — transition-based
+    // (fires once when you ARRIVE, not every tick you're merely standing there) same reasoning as
+    // wasOnPadLastTick above.
+    private static boolean wasOnMiningIsland  = false;
+    private static boolean wasOnFarmingIsland = false;
+
+    public static void init() {
+        ClientTickEvents.END_CLIENT_TICK.register(TeleportGuard::onTick);
+        HudRenderCallback.EVENT.register(TeleportGuard::onHudRender);
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> lastJoinTick = tickCounter);
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (world.isClient() && heldItemMatchesTeleportPattern(MinecraftClient.getInstance(), hand)) {
+                lastActionTick = tickCounter;
+            }
+            return ActionResult.PASS;
+        });
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (world.isClient() && heldItemMatchesTeleportPattern(MinecraftClient.getInstance(), hand)) {
+                lastActionTick = tickCounter;
+            }
+            return ActionResult.PASS;
+        });
+        // Some teleports are triggered by a typed command (e.g. a warp) rather than right-clicking a
+        // held item — nothing above catches that at all. Fires after the command is actually sent
+        // (non-cancelable, observation-only, same as everything else here).
+        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
+            if (commandMatchesTeleportPattern(command)) lastActionTick = tickCounter;
+        });
+        // Some teleports are triggered by right-clicking an NPC (e.g. a fast-travel NPC) rather
+        // than a held item or a command — nothing above catches that either.
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClient() && entityMatchesTeleportPattern(entity)) {
+                lastActionTick = tickCounter;
+            }
+            return ActionResult.PASS;
+        });
+    }
+
+    /** Whether the guard is actually live right now: globally enabled, and — if restricted to
+     *  certain islands — currently ON one of them. An empty {@code teleportGuardActiveIslandPatterns}
+     *  fails OPEN (treated as "no restriction") so enabling the restriction toggle without populating
+     *  the list first can't silently turn protection off everywhere. */
+    private static boolean isGuardActiveForIsland(String sidebarText, SBAdditionsConfig cfg) {
+        if (!cfg.teleportGuardEnabled) return false;
+        if (!cfg.teleportGuardOnlyOnCertainIslands) return true;
+        if (cfg.teleportGuardActiveIslandPatterns.isEmpty()) return true;
+        return matchesAnyAreaPattern(sidebarText, cfg.teleportGuardActiveIslandPatterns);
+    }
+
+    /** Called from TeleportGuardMixin the instant the server sets our position/look. The mixin
+     *  injects at the HEAD of the packet handler, which normally dispatches its own real work onto
+     *  the main/render thread before doing anything — but our injection runs BEFORE that dispatch,
+     *  so this can fire directly on the network (Netty) thread instead, especially with other mods'
+     *  packet-pipeline mixins in the mix. Running on the wrong thread here isn't just a style nit:
+     *  this method sends chat/HUD title text and (once, for a never-before-seen glyph) that
+     *  triggers a font-atlas texture upload, which is a raw OpenGL call — those hard-crash with
+     *  "RenderSystem called from wrong thread" if not on the thread that owns the GL context, which
+     *  took down an entire play session once already (SSBUX). Redirecting the WHOLE method (not
+     *  just the risky parts) onto the main thread when needed also protects the plain-int
+     *  suppression-state fields below from being written by two threads at once. */
+    public static void onServerReposition() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!mc.isOnThread()) {
+            mc.execute(TeleportGuard::onServerReposition);
+            return;
+        }
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (mc.player == null) return; // e.g. the very first spawn packet, nothing running yet to pause
+        if (!isGuardActiveForIsland(getSidebarText(mc), cfg)) return;
+
+        if (tickCounter - lastSuppressedTick <= pingAwareWindowTicks(cfg)) {
+            // Continuation of a just-suppressed burst — e.g. a separate look-only correction Hypixel
+            // sends a few ticks after a genuine teleport's position update to finalize the exact
+            // camera angle, or a pad's own follow-up teleport firing moments after an AOTE teleport
+            // landed you directly on it. Only ever reachable as a side effect of one of the concrete
+            // reasons below having ALREADY fired, so this can't become its own standalone loophole.
+            lastSuppressedTick = tickCounter;
+            return;
+        }
+        if (cfg.teleportGuardSuppressAfterAction
+                && tickCounter - lastActionTick <= pingAwareWindowTicks(cfg)) {
+            lastActionTick = tickCounter;
+            lastSuppressedTick = tickCounter;
+            return; // very likely a self-triggered ability (ender pearl, Aspect of the End, ...), not a staff check
+        }
+        if (tickCounter - lastJoinTick <= pingAwareWindowTicks(cfg)) {
+            lastJoinTick = tickCounter;
+            lastSuppressedTick = tickCounter;
+            return; // just (re)connected — including Hypixel lobby<->game transitions — not a staff check
+        }
+        if (tickCounter - lastRespawnTick <= cfg.teleportGuardRespawnSuppressWindowTicks) {
+            lastRespawnTick = tickCounter;
+            lastSuppressedTick = tickCounter;
+            return; // just respawned — not a staff check
+        }
+        if (tickCounter - lastLevelLoadTick <= cfg.teleportGuardRespawnSuppressWindowTicks) {
+            lastLevelLoadTick = tickCounter;
+            lastSuppressedTick = tickCounter;
+            return; // just finished loading a new world (hub/island) — likely a death that skipped
+                    // the normal respawn packet entirely, not a staff check
+        }
+        if ((cfg.teleportGuardSuppressOnPad || cfg.teleportGuardSuppressOnBedrock)
+                && tickCounter - lastPadTick <= pingAwareWindowTicks(cfg)) {
+            lastSuppressedTick = tickCounter;
+            return; // recently stepped onto a teleport pad (or bedrock, if enabled) — not a staff check
+        }
+
+        boolean alreadyPaused = pauseTicksRemaining > 0;
+        pauseTicksRemaining = Math.max(1, cfg.teleportGuardPauseTicks);
+
+        if (!alreadyPaused) {
+            applyForceDisable(cfg);
+            if (cfg.teleportGuardSound) {
+                AlertSound.play(cfg.teleportGuardSoundOverrideVolume, cfg.teleportGuardSoundVolumePercent,
+                    cfg.teleportGuardSoundFile, SoundEvents.BLOCK_BELL_USE, "Teleport Guard");
+            }
+            if (cfg.teleportGuardAlert) {
+                mc.inGameHud.setTitleTicks(2, 40, 10);
+                mc.inGameHud.setTitle(Text.literal("⚠ UR BEING MACRO CHECKED ⚠").formatted(Formatting.RED, Formatting.BOLD));
+                mc.inGameHud.setSubtitle(Text.literal("Act natural").formatted(Formatting.YELLOW));
+                mc.player.sendMessage(Text.literal(
+                    "[SSBU] Your position/camera was just changed by the server — possible staff/macro check.")
+                    .formatted(Formatting.YELLOW), false);
+            }
+        }
+    }
+
+    private static void onHudRender(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
+        if (pauseTicksRemaining <= 0) return;
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (!cfg.teleportGuardAlert) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.currentScreen != null) return;
+
+        String msg = String.format("UR BEING MACRO CHECKED — %.1fs", pauseTicksRemaining / 20.0);
+        int w = mc.textRenderer.getWidth(msg);
+        int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
+        int y = 20;
+        ctx.fill(x - 6, y - 3, x + w + 6, y + 11, 0xA0770000);
+        ctx.drawText(mc.textRenderer, msg, x, y, 0xFFFF5555, true);
+    }
+
+    /** Called from TeleportGuardMixin's onPlayerRespawn hook, the instant the actual respawn packet
+     *  arrives — see the field comment on lastRespawnTick for why this can't be tick-polled instead. */
+    public static void onRespawnPacket() {
+        lastRespawnTick = tickCounter;
+    }
+
+    private static void onTick(MinecraftClient mc) {
+        tickCounter++;
+
+        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+        if (wasLoadingScreenLastTick && !loadingScreenNow) lastLevelLoadTick = tickCounter;
+        wasLoadingScreenLastTick = loadingScreenNow;
+
+        SBAdditionsConfig padCfg = SBAdditionsConfig.INSTANCE;
+        if (mc.player != null && mc.world != null
+                && (padCfg.teleportGuardSuppressOnPad || padCfg.teleportGuardSuppressOnBedrock)) {
+            boolean onPadNow = standingOnPadBlock(mc);
+            if (onPadNow && !wasOnPadLastTick) lastPadTick = tickCounter;
+            wasOnPadLastTick = onPadNow;
+        }
+
+        if (mc.player != null && mc.world != null
+                && (padCfg.teleportGuardWarnOnMiningIsland || padCfg.teleportGuardWarnOnFarmingIsland)) {
+            tickAreaWarning(mc, padCfg);
+        }
+
+        if (pauseTicksRemaining <= 0) return;
+        pauseTicksRemaining--;
+        if (pauseTicksRemaining == 0) restoreForceDisable();
+    }
+
+    /** Nags once per arrival if Teleport Guard isn't live and you've just entered a configured
+     *  mining or farming island — reportedly the kind of long, repetitive gameplay where a
+     *  macro/killaura check is most likely and most likely to matter. Transition-based (only fires
+     *  on OFF->ON), not repeated every tick you're simply still standing there. */
+    private static void tickAreaWarning(MinecraftClient mc, SBAdditionsConfig cfg) {
+        String area = getSidebarText(mc);
+        boolean onMining  = cfg.teleportGuardWarnOnMiningIsland  && matchesAnyAreaPattern(area, cfg.teleportGuardMiningIslandPatterns);
+        boolean onFarming = cfg.teleportGuardWarnOnFarmingIsland && matchesAnyAreaPattern(area, cfg.teleportGuardFarmingIslandPatterns);
+
+        // Covers both "globally off" and "on, but restricted away from this island" — either way
+        // protection genuinely isn't active right now, which is what the nag is actually about.
+        boolean guardLive = isGuardActiveForIsland(area, cfg);
+        if (onMining && !wasOnMiningIsland && !guardLive) {
+            mc.player.sendMessage(Text.literal(
+                "[SSBU] Teleport Guard is OFF — you're on a mining island and won't be warned about camera/position checks. "
+                + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
+                .formatted(Formatting.GOLD), false);
+        }
+        if (onFarming && !wasOnFarmingIsland && !guardLive) {
+            mc.player.sendMessage(Text.literal(
+                "[SSBU] Teleport Guard is OFF — you're on a farming island and won't be warned about camera/position checks. "
+                + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
+                .formatted(Formatting.GOLD), false);
+        }
+        wasOnMiningIsland  = onMining;
+        wasOnFarmingIsland = onFarming;
+    }
+
+    private static boolean matchesAnyAreaPattern(String area, java.util.List<String> patterns) {
+        for (String pattern : patterns) {
+            if (pattern == null || pattern.isBlank()) continue;
+            if (area.contains(pattern.toLowerCase())) return true;
+        }
+        return false;
+    }
+
+    /** Every visible sidebar scoreboard line concatenated (lowercase, no colour codes) — same
+     *  technique Tool Swap's area filter already uses for matching the current island/area name
+     *  without needing an API call. */
+    private static String getSidebarText(MinecraftClient mc) {
+        if (mc.world == null) return "";
+        var sb = mc.world.getScoreboard();
+        var obj = sb.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
+        if (obj == null) return "";
+        StringBuilder result = new StringBuilder();
+        for (var entry : sb.getScoreboardEntries(obj)) {
+            if (entry.hidden()) continue;
+            String name = entry.owner();
+            var team = sb.getScoreHolderTeam(name);
+            String raw = team != null
+                ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                : name;
+            result.append(raw.replaceAll("§.", "").toLowerCase()).append(' ');
+        }
+        return result.toString();
+    }
+
+    /** Whether the block at or just below the player's feet matches one of
+     *  {@code teleportGuardPadBlockPatterns}, or is bedrock when {@code teleportGuardSuppressOnBedrock}
+     *  is on — checks both feet-level and one below since a "pad" could be a thin block (carpet/slab)
+     *  at foot level or the solid block underneath it. Bedrock is a separate, off-by-default toggle
+     *  rather than folded into the pattern list: some farming setups have players parked on a bedrock
+     *  floor/platform for the whole session, and bedrock is common enough elsewhere (world borders,
+     *  spawn platforms, obsidian generators) that blanket-matching it isn't something everyone would
+     *  want on. */
+    private static boolean standingOnPadBlock(MinecraftClient mc) {
+        BlockPos feet = mc.player.getBlockPos();
+        return matchesPadPattern(mc, feet) || matchesPadPattern(mc, feet.down());
+    }
+
+    private static boolean matchesPadPattern(MinecraftClient mc, BlockPos pos) {
+        Block blk = mc.world.getBlockState(pos).getBlock();
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (cfg.teleportGuardSuppressOnBedrock && blk == net.minecraft.block.Blocks.BEDROCK) return true;
+        if (!cfg.teleportGuardSuppressOnPad) return false;
+        String blockId   = Registries.BLOCK.getId(blk).toString();
+        String blockName = blk.getName().getString().toLowerCase();
+        for (String pattern : cfg.teleportGuardPadBlockPatterns) {
+            if (pattern == null || pattern.isBlank()) continue;
+            if (SBAdditionsConfig.matchesBlock(blockId, blockName, pattern)) return true;
+        }
+        return false;
+    }
+
+    /** Extra ticks allowed beyond the configured baseline suppression window, scaled to current
+     *  ping. The round trip for a click's (or a pad step's) packet to reach the server and the
+     *  resulting teleport's position packet to come back isn't a fixed number of ticks — it's
+     *  bounded by connection latency, which varies moment to moment (server hiccups, wifi jitter,
+     *  and — since a lagging server also delays its own pong reply — genuine server-side TPS drops
+     *  too, so this already accounts for server lag, not just network latency). A flat window
+     *  either stays tight and misses slower round trips (occasional false triggers on real ability
+     *  use) or gets raised across the board, which also loosens the check against genuine staff
+     *  repositions. Scaling with measured ping fixes the flaky case without touching the tuned
+     *  baseline, and only widens the window as far as the player's actual connection genuinely
+     *  needs. */
+    private static int pingAwareWindowTicks(SBAdditionsConfig cfg) {
+        int ping = com.example.sbadditions.PingTracker.get();
+        if (ping <= 0) return cfg.teleportGuardSuppressWindowTicks;
+        int pingTicks = (ping + 49) / 50; // round up ms -> ticks
+        return cfg.teleportGuardSuppressWindowTicks + pingTicks;
+    }
+
+    /** Whether the item in whichever hand actually triggered this interaction matches one of
+     *  {@code teleportGuardActionItemPatterns} (case-insensitive substring, underscores = spaces —
+     *  same convention as every other name-pattern list in this mod). Checking the hand the callback
+     *  reports — not always the main hand — matters because some players keep a teleport item in the
+     *  off-hand; checking only getMainHandStack() would silently miss every off-hand click, leaving
+     *  lastActionTick stale and the guard false-triggering on a legitimate off-hand AOTE/pearl use. */
+    private static boolean heldItemMatchesTeleportPattern(MinecraftClient mc, net.minecraft.util.Hand hand) {
+        var stack = hand == net.minecraft.util.Hand.OFF_HAND
+            ? mc.player.getOffHandStack() : mc.player.getMainHandStack();
+        if (stack.isEmpty()) return false;
+        String name = stack.getName().getString().toLowerCase();
+        for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionItemPatterns) {
+            if (pattern == null || pattern.isBlank()) continue;
+            if (name.contains(pattern.toLowerCase().replace('_', ' '))) return true;
+        }
+        return false;
+    }
+
+    /** Whether a typed command (without its leading slash, e.g. {@code "warp home"}) matches one of
+     *  {@code teleportGuardActionCommandPatterns} — same case-insensitive substring convention as
+     *  every other pattern list here. Covers teleports triggered by a command instead of right-
+     *  clicking a held item (island warp commands, etc.), which the action-item check has nothing
+     *  to catch. */
+    private static boolean commandMatchesTeleportPattern(String command) {
+        if (command == null || command.isBlank()) return false;
+        String lower = command.toLowerCase();
+        for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionCommandPatterns) {
+            if (pattern == null || pattern.isBlank()) continue;
+            if (lower.contains(pattern.toLowerCase())) return true;
+        }
+        return false;
+    }
+
+    /** Whether an interacted entity (type name or display name, e.g. an NPC's custom name) matches
+     *  one of {@code teleportGuardActionNpcPatterns} — same case-insensitive substring convention as
+     *  every other pattern list here. Covers teleports triggered by right-clicking an NPC (a fast-
+     *  travel NPC, etc.) instead of a held item or a command. Empty by default — there's no generic
+     *  "teleport NPC" name every server/area shares, so this only does anything once a specific NPC
+     *  is added. */
+    private static boolean entityMatchesTeleportPattern(net.minecraft.entity.Entity entity) {
+        String typeName = entity.getType().getName().getString().toLowerCase();
+        String dispName = entity.getDisplayName() != null
+            ? entity.getDisplayName().getString().replaceAll("§.", "").toLowerCase() : "";
+        for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionNpcPatterns) {
+            if (pattern == null || pattern.isBlank()) continue;
+            String norm = pattern.toLowerCase().replace('_', ' ');
+            if (typeName.contains(norm) || dispName.contains(norm)) return true;
+        }
+        return false;
+    }
+
+    private static void applyForceDisable(SBAdditionsConfig cfg) {
+        savedFeatureStates.clear();
+        boolean changed = false;
+        for (String key : cfg.teleportGuardForceDisableKeys) {
+            Commands.CE ce = Commands.get(key);
+            if (ce == null) continue;
+            savedFeatureStates.put(key, ce.getter().get());
+            ce.setter().apply("false");
+            changed = true;
+        }
+        if (changed) SBAdditionsConfig.save();
+    }
+
+    private static void restoreForceDisable() {
+        boolean changed = false;
+        for (var entry : savedFeatureStates.entrySet()) {
+            Commands.CE ce = Commands.get(entry.getKey());
+            if (ce != null) { ce.setter().apply(entry.getValue()); changed = true; }
+        }
+        savedFeatureStates.clear();
+        if (changed) SBAdditionsConfig.save();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (SBAdditionsConfig.INSTANCE.teleportGuardAlert && mc.player != null) {
+            mc.player.sendMessage(Text.literal("[SSBU] All clear.").formatted(Formatting.GRAY), true);
+        }
+    }
+}

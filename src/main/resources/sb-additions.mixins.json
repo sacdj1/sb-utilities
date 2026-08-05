@@ -5,7 +5,10 @@
   "client": [
     "PingMeasurerMixin",
     "ClientPlayNetworkHandlerAccessor",
-    "ClientPlayerInteractionManagerMixin"
+    "ClientPlayerInteractionManagerMixin",
+    "InvisiblePlayerLabelMixin",
+    "TeleportGuardMixin",
+    "WeakHitSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

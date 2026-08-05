@@ -1,12 +1,21 @@
 package com.example.sbadditions;
 
+import com.example.sbadditions.modules.AutoDeploy;
+import com.example.sbadditions.modules.AutoThrowExpBottles;
+import com.example.sbadditions.modules.MaterialGoalHud;
+import com.example.sbadditions.modules.MenuThrottleDetector;
+import com.example.sbadditions.modules.MaterialGoalScreen;
 import com.example.sbadditions.modules.NoInteract;
+import com.example.sbadditions.modules.SackScanner;
+import com.example.sbadditions.modules.StatusToast;
+import com.example.sbadditions.modules.TeleportGuard;
 import com.example.sbadditions.modules.ToolSwapper;
 import com.example.sbadditions.modules.TpsHud;
 import com.example.sbadditions.modules.WindHud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.ClickEvent;
@@ -23,11 +32,46 @@ public class SBAdditionsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         SBAdditionsConfig.load();
+        ConfigProfiles.ensureBootstrapped();
         Commands.init();
+        // Registered early, before any feature (NoInteract, in particular) that hooks the same
+        // UseItemCallback/UseBlockCallback events and can return a non-PASS result — Fabric's
+        // ActionResult-backed events stop calling further listeners the moment one returns
+        // non-PASS, so a later-registered TeleportGuard would silently never see the click at all
+        // whenever No Interact's "Prevent Ability" (or a block-specific No Interact rule) swallowed
+        // it first. TeleportGuard's own listeners are pure observers — always return PASS, never
+        // block anything — so registering first is free: it just guarantees it always gets to
+        // record the click before anything else decides to short-circuit the chain.
+        TeleportGuard.init();
         TpsHud.init();
+        com.example.sbadditions.modules.HeldItemHud.init();
         WindHud.init();
         NoInteract.init();
         ToolSwapper.init();
+        SackScanner.init();
+        com.example.sbadditions.modules.MaterialGainTracker.init();
+        AutoDeploy.init();
+        AutoThrowExpBottles.init();
+        MaterialGoalHud.init();
+        MenuThrottleDetector.init();
+        StatusToast.init();
+        com.example.sbadditions.modules.CreeperWarning.init();
+        com.example.sbadditions.modules.AngryMobWarning.init();
+        com.example.sbadditions.modules.BlockHighlight.init();
+        com.example.sbadditions.modules.MobHitbox.init();
+        com.example.sbadditions.modules.DeployHelper.init();
+
+        KeyBinding goalScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.sb-additions.goal-screen",
+            InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_KP_6,
+            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+        ));
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            while (goalScreenKey.wasPressed()) {
+                if (mc.currentScreen == null) mc.setScreen(new MaterialGoalScreen());
+            }
+        });
 
         KeyBinding configKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.sb-additions.config-overview",
@@ -46,7 +90,62 @@ public class SBAdditionsClient implements ClientModInitializer {
                     .append("  ").append(row("No Break",     "nobreak.enabled",         c.noBreakEnabled)), false);
                 mc.player.sendMessage(row("No Interact",  "nointeract.enabled",       c.noInteractEnabled)
                     .append("  ").append(row("TPS HUD",      "hud.tps",                 c.hudTpsEnabled)), false);
+                mc.player.sendMessage(row("Material Goals", "goal.hud",              c.materialGoalsHudEnabled)
+                    .append("  ").append(row("Invis Nametags", "invisplayer.show_nametag", c.invisPlayerShowNameTag)), false);
+                mc.player.sendMessage(row("Mining Stall Detect", "toolswap.stall_detection", c.miningStallDetectionEnabled)
+                    .append("  ").append(row("Menu Limit Detect", "throttle.enabled", c.menuThrottleDetectionEnabled)), false);
+                mc.player.sendMessage(row("Block Highlight", "blockhighlight.enabled", c.blockHighlightEnabled)
+                    .append("  ").append(row("Deploy Helper", "deployhelper.enabled", c.deployHelperEnabled)), false);
+                mc.player.sendMessage(row("Creeper Warning", "creeperwarning.enabled", c.creeperWarningEnabled)
+                    .append("  ").append(row("Angry Mob Warning", "angrymob.enabled", c.angryMobWarningEnabled)), false);
+                mc.player.sendMessage(row("Mob Hitbox", "mob.enabled", c.mobHitboxEnabled), false);
             }
+        });
+
+        KeyBinding profileScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.sb-additions.profile-screen",
+            InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_RIGHT_CONTROL,
+            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+        ));
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            while (profileScreenKey.wasPressed()) {
+                if (mc.currentScreen == null) mc.setScreen(new ConfigProfileScreen());
+            }
+        });
+
+        KeyBinding hudEditKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.sb-additions.hud-edit-mode",
+            InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_KP_ADD,
+            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+        ));
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            while (hudEditKey.wasPressed()) {
+                SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+                cfg.hudEditMode = !cfg.hudEditMode;
+                SBAdditionsConfig.save();
+                if (mc.currentScreen == null && !cfg.hudEditMode) mc.mouse.lockCursor();
+                if (mc.player != null)
+                    mc.player.sendMessage(Text.literal(
+                        "[HUD Edit Mode] " + (cfg.hudEditMode ? "ON — drag any HUD element with the mouse" : "OFF")), true);
+            }
+            // Dragging HUD elements needs an actual free-moving cursor, not the normal in-game
+            // grabbed/hidden mouse (which just rotates the camera) — vanilla re-grabs the cursor
+            // every frame whenever no Screen is open, so a one-time unlockCursor() call on toggle
+            // gets immediately undone; this has to keep re-asserting it every tick instead.
+            if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.currentScreen == null && mc.mouse.isCursorLocked()) {
+                mc.mouse.unlockCursor();
+            }
+        });
+        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
+            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+            if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.currentScreen != null) return;
+            String msg = "HUD EDIT MODE — drag HUD elements with the mouse, press Numpad + to exit";
+            int w = mc.textRenderer.getWidth(msg);
+            int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
+            ctx.fill(x - 4, 2, x + w + 4, 14, 0xA0000000);
+            ctx.drawText(mc.textRenderer, msg, x, 4, 0xFFFFFF55, true);
         });
     }
 

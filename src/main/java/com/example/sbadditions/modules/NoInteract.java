@@ -154,22 +154,17 @@ public class NoInteract {
                 boolean whitelist = parts[1].equalsIgnoreCase("W");
                 boolean inList = false;
                 for (String bp : parts[2].split(",")) {
-                    if (matchesBlockPattern(blockId, blockName, bp.trim())) { inList = true; break; }
+                    if (SBAdditionsConfig.matchesBlock(blockId, blockName,bp.trim())) { inList = true; break; }
                 }
                 if (whitelist ? inList : !inList) return true;
                 continue;
             }
 
             // Legacy format: blockPat toolPat
-            if (!matchesBlockPattern(blockId, blockName, parts[0])) continue;
+            if (!SBAdditionsConfig.matchesBlock(blockId, blockName,parts[0])) continue;
             if (matchesToolName(held, List.of(parts[1]))) return true;
         }
         return false;
-    }
-
-    private static boolean matchesBlockPattern(String blockId, String blockName, String pattern) {
-        String lp = pattern.toLowerCase();
-        return blockId.toLowerCase().contains(lp) || blockName.contains(lp.replace('_', ' '));
     }
 
     private static boolean matchesToolName(ItemStack stack, List<String> patterns) {
@@ -184,12 +179,9 @@ public class NoInteract {
 
     private static boolean matchesAny(String blockId, String blockName, List<String> patterns) {
         if (patterns == null) return false;
-        String lowerId   = blockId.toLowerCase();
-        String lowerName = blockName.toLowerCase();
         for (String p : patterns) {
             if (p == null || p.isBlank()) continue;
-            String lowerP = p.toLowerCase();
-            if (lowerId.contains(lowerP) || lowerName.contains(lowerP.replace('_', ' '))) return true;
+            if (SBAdditionsConfig.matchesBlock(blockId, blockName, p)) return true;
         }
         return false;
     }

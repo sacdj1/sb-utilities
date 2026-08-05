@@ -59,17 +59,30 @@ public class WindHud {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
 
         // Always read scoreboard so arrow auto-aim works even when windAutoAim is off.
+        // Confirmed via /ssbux debug sb (side-by-side off-center vs. aligned dumps, 2026-07-19)
+        // that the wind compass is currently plain-text "≈" with §a (off-center) / §2 (aligned)
+        // color codes — the earlier PUA-icon theory from this session was chasing a decorative
+        // icon elsewhere on the scoreboard, not the actual wind marker. Try the literal ≈ first;
+        // fall back to the PUA heuristic in case Hypixel does use it in some other context.
         String rawLine = findLine(mc, "≈");
+        boolean viaPua = false;
+        if (rawLine == null) {
+            rawLine = findLinePua(mc);
+            viaPua = true;
+        }
         if (rawLine == null) {
             windFound = false;
         } else {
             windFound  = true;
             darkGreen  = rawLine.contains("§2");
-            windOffset = parseOffset(rawLine, "≈");
+            windOffset = viaPua ? parsePuaOffset(rawLine) : parseOffset(rawLine, "≈");
             if (cfg.windInvert) windOffset = -windOffset;
         }
-        arrowLeft  = findLine(mc, "⋖") != null;
-        arrowRight = findLine(mc, "⋗") != null;
+        // No confirmed codepoints for a distinct "fully off" arrow state under the new icon
+        // font — the offset-threshold fallback below already derives arrow-equivalent
+        // direction from windOffset, so these just stay unset rather than never matching.
+        arrowLeft  = false;
+        arrowRight = false;
 
         if (mc.currentScreen != null) return;
 
@@ -163,6 +176,59 @@ public class WindHud {
         int len = plain.length();
         if (len <= search.length()) return 0f;
         float pos = (float) idx / (len - search.length());
+        return (pos - 0.5f) * 2f;
+    }
+
+    /** True for codepoints in the Private Use Area (U+E000–U+F8FF) — where Hypixel's custom icon font lives. */
+    private static boolean isPua(int codePoint) {
+        return codePoint >= 0xE000 && codePoint <= 0xF8FF;
+    }
+
+    /**
+     * Matches lines with a PUA icon and no actual words — the wind compass line is padding plus
+     * marker glyph(s) (and, per the aligned/dark-green state, possibly non-PUA arrow-style
+     * characters alongside the marker on the same line), never real text. Hypixel also uses PUA
+     * glyphs as small prefix icons on lines with real text (e.g. a location-pin icon before
+     * "PortalHub"), which a bare "any PUA codepoint" search wrongly matched, making the Wind HUD
+     * render in the Hub and other areas with no wind compass at all. Excluding only actual
+     * letters (rather than requiring the line be *nothing but* the PUA glyph) avoids also
+     * rejecting the line when it legitimately carries other non-letter marker characters.
+     */
+    private static String findLinePua(MinecraftClient mc) {
+        Scoreboard sb = mc.world.getScoreboard();
+        ScoreboardObjective obj = sb.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+        if (obj == null) return null;
+        for (var entry : sb.getScoreboardEntries(obj)) {
+            if (entry.hidden()) continue;
+            String name = entry.owner();
+            Team   team = sb.getScoreHolderTeam(name);
+            String raw  = team != null
+                    ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                    : name;
+            String plain = stripCodes(raw);
+            boolean hasPua = false;
+            boolean hasLetter = false;
+            for (int cp : plain.codePoints().toArray()) {
+                if (isPua(cp)) hasPua = true;
+                else if (Character.isLetter(cp)) hasLetter = true;
+            }
+            if (hasPua && !hasLetter) return raw;
+        }
+        return null;
+    }
+
+    /** Same position-within-padded-line math as the old ≈ search, just locating a PUA codepoint instead. */
+    private static float parsePuaOffset(String rawLine) {
+        String plain = stripCodes(rawLine);
+        int idx = -1;
+        int len = plain.codePointCount(0, plain.length());
+        int i = 0;
+        for (int cp : plain.codePoints().toArray()) {
+            if (isPua(cp)) { idx = i; break; }
+            i++;
+        }
+        if (idx < 0 || len <= 1) return 0f;
+        float pos = (float) idx / (len - 1);
         return (pos - 0.5f) * 2f;
     }
 }

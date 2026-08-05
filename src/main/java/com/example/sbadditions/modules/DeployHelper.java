@@ -1,0 +1,273 @@
+package com.example.sbadditions.modules;
+
+import com.example.sbadditions.SBAdditionsConfig;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Deploy Helper — tracks the same "how long until item X's effect runs out" timer Auto Deploy
+ * uses, but never touches your hotbar or uses/places anything itself. Just a sound + countdown
+ * HUD reminding you it's time to redeploy it yourself. A real use (by you) resyncs the timer to
+ * that moment, same as Auto Deploy — this class only ever watches and reminds, it never acts.
+ */
+public class DeployHelper {
+
+    private record Rule(String raw, String pattern, double durationSec, double bufferSec) {}
+
+    private static KeyBinding toggleKey;
+
+    /** Ticks (since this class loaded) each rule string was last used, real only — this class never
+     *  "uses" anything itself. */
+    private static final Map<String, Long> lastUsedTick = new HashMap<>();
+    private static long tickCounter = 0;
+    private static boolean useKeyHeldLastTick = false;
+
+    /** Rules already nagged-about for the current cycle — cleared the moment a real re-use resyncs
+     *  the timer, so it reminds exactly once per "time's up" window instead of spamming every tick. */
+    private static final Set<String> alerted = new HashSet<>();
+
+    private static Boolean lastToggleState = null;
+
+    // Each SkyBlock island is a genuinely separate backend server, and Hypixel shows Minecraft's
+    // real level-loading screen while that swap happens (portals, warps, fast travel) — a
+    // same-island death respawn never uses this screen, so its closing (was showing, now isn't) is
+    // a precise signal, unlike guessing from sidebar text (the SkyBlock scoreboard's own unrelated
+    // churn made that unreliable in practice). Delayed rather than firing the instant the screen
+    // closes — state isn't necessarily settled yet right at that exact tick.
+    private static boolean wasLoadingScreenLastTick = false;
+    private static long serverSwapPendingAtTick = -1; // -1 = none pending
+
+    private static boolean dragging    = false;
+    private static double  dragOffsetX = 0;
+    private static double  dragOffsetY = 0;
+
+    public static void init() {
+        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.sb-additions.deploy-helper",
+            InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_KP_3,
+            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+        ));
+        ClientTickEvents.END_CLIENT_TICK.register(DeployHelper::onTick);
+        HudRenderCallback.EVENT.register(DeployHelper::render);
+    }
+
+    private static Rule parseRule(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String[] parts = raw.trim().split("\\s+");
+        if (parts.length < 2) return null;
+        String pattern = parts[0];
+        double durationSec;
+        double bufferSec = 3.0;
+        try {
+            durationSec = Double.parseDouble(parts[1]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (parts.length >= 3) {
+            try { bufferSec = Double.parseDouble(parts[2]); } catch (NumberFormatException ignored) {}
+        }
+        return new Rule(raw, pattern, durationSec, bufferSec);
+    }
+
+    private static void onTick(MinecraftClient mc) {
+        while (toggleKey.wasPressed()) {
+            SBAdditionsConfig.INSTANCE.deployHelperEnabled = !SBAdditionsConfig.INSTANCE.deployHelperEnabled;
+            SBAdditionsConfig.save();
+            if (mc.player != null)
+                mc.player.sendMessage(Text.literal(
+                    "[Deploy Helper] " + (SBAdditionsConfig.INSTANCE.deployHelperEnabled ? "ON" : "OFF")), true);
+        }
+
+        tickCounter++;
+        if (mc.player == null || mc.world == null) return;
+
+        // Edge-detect the use key ourselves via isPressed() (not wasPressed()) so we don't
+        // consume/interfere with vanilla's own press counter for actually using items.
+        boolean useKeyHeldNow = mc.options.useKey.isPressed();
+        boolean usedThisTick  = useKeyHeldNow && !useKeyHeldLastTick;
+        useKeyHeldLastTick    = useKeyHeldNow;
+
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+
+        // Reset-on-toggle: catches the transition regardless of source (keybind, ModMenu, or
+        // /ssbu cfg), before any early return below so it's never missed.
+        if (cfg.deployHelperResetTimerOnToggle) {
+            if (lastToggleState != null && lastToggleState != cfg.deployHelperEnabled) {
+                for (String raw : cfg.deployHelperRules) { lastUsedTick.put(raw, tickCounter); alerted.remove(raw); }
+            }
+            lastToggleState = cfg.deployHelperEnabled;
+        }
+
+        // Server-swap detection — same real-signal technique AutoDeploy uses (Minecraft's own
+        // level-loading screen closing). A timer tracked on the island you just left is stale the
+        // moment you arrive somewhere new, same reasoning as Auto Deploy.
+        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+        if (wasLoadingScreenLastTick && !loadingScreenNow && cfg.deployHelperResetTimerOnIslandChange) {
+            serverSwapPendingAtTick = tickCounter + Math.max(0, cfg.deployHelperServerSwapDelayTicks);
+        }
+        wasLoadingScreenLastTick = loadingScreenNow;
+
+        if (serverSwapPendingAtTick >= 0 && tickCounter >= serverSwapPendingAtTick) {
+            serverSwapPendingAtTick = -1;
+            for (String raw : cfg.deployHelperRules) { lastUsedTick.put(raw, tickCounter); alerted.remove(raw); }
+        }
+
+        if (!cfg.deployHelperEnabled) return;
+        if (cfg.deployHelperRules.isEmpty()) return;
+
+        for (String raw : cfg.deployHelperRules) {
+            Rule rule = parseRule(raw);
+            if (rule == null) continue;
+
+            // A real use resyncs the timer to that moment and clears any pending nag.
+            if (usedThisTick && matches(mc.player.getMainHandStack(), rule.pattern())) {
+                lastUsedTick.put(raw, tickCounter);
+                alerted.remove(raw);
+            }
+
+            Long last = lastUsedTick.get(raw);
+            if (last == null) {
+                // No real-use timestamp yet this session — the common case is enabling this for
+                // an item that's already active from an earlier use. Start the timer from now
+                // instead of waiting forever for a fresh manual use that will never come.
+                if (findHotbarSlot(mc, rule.pattern()) >= 0) lastUsedTick.put(raw, tickCounter);
+                continue;
+            }
+
+            long durationTicks  = Math.round(rule.durationSec() * 20);
+            long bufferTicks    = Math.round(rule.bufferSec() * 20);
+            long triggerAtTicks = durationTicks - bufferTicks;
+            if (tickCounter - last < triggerAtTicks) continue;
+
+            if (alerted.contains(raw)) continue; // already nagged this cycle — wait for a real re-use
+            alerted.add(raw);
+
+            if (cfg.deployHelperSound) {
+                AlertSound.play(cfg.deployHelperSoundOverrideVolume, cfg.deployHelperSoundVolumePercent,
+                    cfg.deployHelperSoundFile, SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), "Deploy Helper");
+            }
+            if (cfg.deployHelperAlert) {
+                StatusToast.show("[Deploy Helper] Time to redeploy: " + rule.pattern(), 0xFF55FFFF);
+            }
+        }
+    }
+
+    private static int findHotbarSlot(MinecraftClient mc, String pattern) {
+        for (int i = 0; i < 9; i++) {
+            if (matches(mc.player.getInventory().getStack(i), pattern)) return i;
+        }
+        return -1;
+    }
+
+    private static boolean matches(ItemStack stack, String pattern) {
+        if (stack.isEmpty()) return false;
+        String displayName = stack.getName().getString().replaceAll("§.", "").toLowerCase();
+        String normPat      = pattern.toLowerCase().replace('_', ' ');
+        if (displayName.contains(normPat)) return true;
+        String registryId = Registries.ITEM.getId(stack.getItem()).toString().toLowerCase();
+        return registryId.contains(pattern.toLowerCase());
+    }
+
+    // ── HUD ──────────────────────────────────────────────────────────────────
+
+    private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (!cfg.deployHelperEnabled || !cfg.deployHelperHudEnabled) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || cfg.deployHelperRules.isEmpty()) return;
+
+        List<String> lines = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        for (String raw : cfg.deployHelperRules) {
+            Rule rule = parseRule(raw);
+            if (rule == null) continue;
+
+            Long last = lastUsedTick.get(raw);
+            String status;
+            int color;
+            if (last == null) {
+                status = "waiting for item";
+                color = 0xFFAAAAAA;
+            } else {
+                long durationTicks  = Math.round(rule.durationSec() * 20);
+                long bufferTicks    = Math.round(rule.bufferSec() * 20);
+                long triggerAtTicks = durationTicks - bufferTicks;
+                long remainingTicks = Math.max(0, triggerAtTicks - (tickCounter - last));
+                double remainingSec = remainingTicks / 20.0;
+                status = remainingTicks == 0 ? "redeploy now!" : String.format("%.1fs", remainingSec);
+                color = remainingSec > 10 ? 0xFF55FF55 : remainingSec > 3 ? 0xFFFFFF55 : 0xFFFF5555;
+            }
+            lines.add(rule.pattern() + ": " + status);
+            colors.add(color);
+        }
+        if (lines.isEmpty()) return;
+
+        var tr = mc.textRenderer;
+        float scale = cfg.deployHelperHudScale <= 0 ? 1.0f : cfg.deployHelperHudScale;
+        int lineH  = tr.fontHeight;
+        int padX = 5, padY = 4;
+        int innerW = 0;
+        for (String l : lines) innerW = Math.max(innerW, tr.getWidth(l));
+        int boxW = innerW + padX * 2;
+        int boxH = lineH * lines.size() + padY * 2 + (lines.size() - 1) * 2;
+        int scaledW = (int) (boxW * scale);
+        int scaledH = (int) (boxH * scale);
+
+        if (cfg.hudEditMode && mc.currentScreen == null) {
+            long    win  = mc.getWindow().getHandle();
+            boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            double  sc   = mc.getWindow().getScaleFactor();
+            int     mx   = (int) (mc.mouse.getX() / sc);
+            int     my   = (int) (mc.mouse.getY() / sc);
+
+            boolean over = mx >= cfg.deployHelperHudX && mx <= cfg.deployHelperHudX + scaledW
+                        && my >= cfg.deployHelperHudY && my <= cfg.deployHelperHudY + scaledH;
+
+            if (down && (over || dragging)) {
+                if (!dragging) {
+                    dragOffsetX = mx - cfg.deployHelperHudX;
+                    dragOffsetY = my - cfg.deployHelperHudY;
+                    dragging    = true;
+                }
+                int sw = mc.getWindow().getScaledWidth();
+                int sh = mc.getWindow().getScaledHeight();
+                cfg.deployHelperHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - dragOffsetX)));
+                cfg.deployHelperHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - dragOffsetY)));
+            } else if (!down && dragging) {
+                dragging = false;
+                SBAdditionsConfig.save();
+            }
+        }
+
+        int x = cfg.deployHelperHudX;
+        int y = cfg.deployHelperHudY;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(x, y);
+        ctx.getMatrices().scale(scale);
+        ctx.fill(0, 0, boxW, boxH, 0x90000000);
+        for (int i = 0; i < lines.size(); i++) {
+            ctx.drawText(tr, lines.get(i), padX, padY + (lineH + 2) * i, colors.get(i), true);
+        }
+        ctx.getMatrices().popMatrix();
+    }
+}

@@ -3,8 +3,11 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.DataComponentTypes;
@@ -24,6 +27,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import org.lwjgl.glfw.GLFW;
 
 public class ToolSwapper {
@@ -38,6 +43,18 @@ public class ToolSwapper {
 
     private static boolean blockNextAttack = false;
     private static net.minecraft.entity.Entity pendingAttackTarget = null;
+
+    // Mining stall detection: tracks vanilla's own local break-stage (0-9) while attack is
+    // continuously held on the same block. Resets the moment attack is released or the target
+    // changes, so a fresh press never inherits a stale "stuck" state.
+    private static net.minecraft.util.math.BlockPos stallBlockPos       = null;
+    private static int     stallTicksSinceChange     = 0;
+    private static int     stallPauseTicks           = 0;
+    private static int     miningStallCount          = 0;
+
+    private static boolean stallHudDragging    = false;
+    private static double  stallHudDragOffsetX = 0;
+    private static double  stallHudDragOffsetY = 0;
 
     public static boolean consumeBlockNextAttack() {
         if (blockNextAttack) { blockNextAttack = false; return true; }
@@ -82,10 +99,56 @@ public class ToolSwapper {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(ToolSwapper::onTick);
+        HudRenderCallback.EVENT.register(ToolSwapper::renderStallHud);
+    }
+
+    private static void renderStallHud(DrawContext ctx, RenderTickCounter tickCounter) {
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        if (!cfg.miningStallHudEnabled) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
+
+        var tr = mc.textRenderer;
+        String label = "Mining Stalls: " + miningStallCount;
+        int padX = 5, padY = 4;
+        int boxW = tr.getWidth(label) + padX * 2;
+        int boxH = tr.fontHeight + padY * 2;
+
+        if (cfg.hudEditMode && mc.currentScreen == null) {
+            long    win  = mc.getWindow().getHandle();
+            boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            double  sc   = mc.getWindow().getScaleFactor();
+            int     mx   = (int) (mc.mouse.getX() / sc);
+            int     my   = (int) (mc.mouse.getY() / sc);
+
+            boolean over = mx >= cfg.miningStallHudX && mx <= cfg.miningStallHudX + boxW
+                        && my >= cfg.miningStallHudY && my <= cfg.miningStallHudY + boxH;
+
+            if (down && (over || stallHudDragging)) {
+                if (!stallHudDragging) {
+                    stallHudDragOffsetX = mx - cfg.miningStallHudX;
+                    stallHudDragOffsetY = my - cfg.miningStallHudY;
+                    stallHudDragging    = true;
+                }
+                int sw = mc.getWindow().getScaledWidth();
+                int sh = mc.getWindow().getScaledHeight();
+                cfg.miningStallHudX = Math.max(0, Math.min(sw - boxW, (int) (mx - stallHudDragOffsetX)));
+                cfg.miningStallHudY = Math.max(0, Math.min(sh - boxH, (int) (my - stallHudDragOffsetY)));
+            } else if (!down && stallHudDragging) {
+                stallHudDragging = false;
+                SBAdditionsConfig.save();
+            }
+        }
+
+        int x = cfg.miningStallHudX;
+        int y = cfg.miningStallHudY;
+        ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
+        ctx.drawText(tr, label, x + padX, y + padY, 0xFFFFFFFF, true);
     }
 
     private static void onTick(MinecraftClient mc) {
         if (mc.player == null || mc.world == null) return;
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
 
         if (pendingAttackTarget != null) {
             net.minecraft.entity.Entity target = pendingAttackTarget;
@@ -95,29 +158,31 @@ public class ToolSwapper {
 
         if (pauseMiningTicks > 0) {
             pauseMiningTicks--;
-            if (mc.crosshairTarget instanceof BlockHitResult bhr
-                    && mc.options.attackKey.isPressed()
-                    && mc.getNetworkHandler() != null) {
-                mc.getNetworkHandler().sendPacket(
-                    new net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket(
-                        net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK,
-                        bhr.getBlockPos(),
-                        bhr.getSide()
-                    )
-                );
-            }
+            abortMining(mc);
         }
+
+        if (stallPauseTicks > 0) {
+            stallPauseTicks--;
+            abortMining(mc);
+        }
+        if (cfg.miningStallDetectionEnabled) tickStallDetection(mc, cfg);
 
         if (swapPhase > 0) {
             tickSwap(mc);
             return;
         }
 
-        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.toolSwapEnabled) return;
         if (mc.currentScreen != null) return;
-        if (cfg.toolSwapOnlyBreaking  && !mc.options.attackKey.isPressed()) return;
-        if (cfg.toolSwapOnlyCrouching && !mc.player.isSneaking()) return;
+
+        // Pickobulus is a ranged AOE ability, not a touch-mining tool — a rule that swaps TO
+        // Pickobulus specifically (tool token matches toolSwapPickobulusPattern) ignores the
+        // breaking/crouching gates and looks further than normal reach while it's off cooldown,
+        // scoped per-rule below so it doesn't loosen gating for unrelated rules.
+        boolean pickobulusReady = cfg.toolSwapPickobulusOverride && isPickobulusReady(mc, cfg);
+        boolean normalGateOk = (!cfg.toolSwapOnlyBreaking  || mc.options.attackKey.isPressed())
+                             && (!cfg.toolSwapOnlyCrouching || mc.player.isSneaking());
+        if (!pickobulusReady && !normalGateOk) return;
         if (cfg.toolSwapPreventOnWeapon && isWeapon(mc.player.getInventory().getStack(mc.player.getInventory().selectedSlot))) return;
 
         // Weapon swap: only skip block rules if a weapon rule actually matched.
@@ -138,7 +203,7 @@ public class ToolSwapper {
                     for (int i = 0; i < 9; i++) {
                         if (matchesItem(mc.player.getInventory().getStack(i), weaponPat, cfg.toolSwapWildcard)) {
                             mc.player.getInventory().selectedSlot = i;
-                            if (cfg.toolSwapPauseMining) pauseMiningTicks = 1;
+                            if (cfg.toolSwapPauseMining) { abortMining(mc); pauseMiningTicks = 1; }
                             if (cfg.weaponSwapAttackOnSwap) { blockNextAttack = true; pendingAttackTarget = entity; }
                             break;
                         }
@@ -149,12 +214,10 @@ public class ToolSwapper {
             // no weapon rule matched — fall through to block rules
         }
 
-        if (!(mc.crosshairTarget instanceof BlockHitResult bhr)) return;
-        if (bhr.getType() != HitResult.Type.BLOCK) return;
-
-        net.minecraft.block.Block blk = mc.world.getBlockState(bhr.getBlockPos()).getBlock();
-        String blockId   = Registries.BLOCK.getId(blk).toString();
-        String blockName = blk.getName().getString().toLowerCase();
+        BlockHitResult normalBhr = null;
+        if (mc.crosshairTarget instanceof BlockHitResult nb && nb.getType() == HitResult.Type.BLOCK) normalBhr = nb;
+        BlockHitResult pickobulusBhr = pickobulusReady ? extendedBlockRaycast(mc, cfg.toolSwapPickobulusRange) : null;
+        if (normalBhr == null && pickobulusBhr == null) return;
 
         String currentArea = getCurrentArea(mc);
 
@@ -164,11 +227,20 @@ public class ToolSwapper {
             if (parts.length < 2) continue;
             String blockPat = parts[0];
             String toolPat  = parts[1].trim();
+
+            boolean isPickobulusRule = pickobulusReady && toolPat.equalsIgnoreCase(cfg.toolSwapPickobulusPattern.trim());
+            if (!isPickobulusRule && !normalGateOk) continue;
+            BlockHitResult bhr = isPickobulusRule ? pickobulusBhr : normalBhr;
+            if (bhr == null) continue;
+
             if (parts.length >= 3) {
                 String areaPat = parts[2].trim().toLowerCase().replace('_', ' ');
                 if (!currentArea.contains(areaPat)) continue;
             }
 
+            net.minecraft.block.Block blk = mc.world.getBlockState(bhr.getBlockPos()).getBlock();
+            String blockId   = Registries.BLOCK.getId(blk).toString();
+            String blockName = blk.getName().getString().toLowerCase();
             if (!matchesBlock(blockId, blockName, blockPat, cfg.toolSwapWildcard)) continue;
 
             int curSlot = mc.player.getInventory().selectedSlot;
@@ -178,7 +250,7 @@ public class ToolSwapper {
             for (int i = 0; i < 9; i++) {
                 if (matchesItem(mc.player.getInventory().getStack(i), toolPat, cfg.toolSwapWildcard)) {
                     mc.player.getInventory().selectedSlot = i;
-                    if (cfg.toolSwapPauseMining) pauseMiningTicks = 1;
+                    if (cfg.toolSwapPauseMining) { abortMining(mc); pauseMiningTicks = 1; }
                     found = true;
                     break;
                 }
@@ -215,6 +287,133 @@ public class ToolSwapper {
             pendingInvSlot = -1;
             pendingHotbar  = -1;
         }
+    }
+
+    /**
+     * Detects when you've been continuously holding attack on the same block for a while without
+     * actually breaking it, and briefly aborts mining so it doesn't grind indefinitely. Ground
+     * truth (the block itself, whether it's still there) rather than vanilla's local break-stage
+     * animation ({@code ClientPlayerInteractionManager.getBlockBreakingProgress()}) — that's
+     * calculated purely client-side from vanilla mining-speed math, but Hypixel SkyBlock's actual
+     * mining speed is server-authoritative and custom, so the client-side crack overlay can cycle
+     * or advance independently of real progress and rarely reads as "stuck" even when you
+     * genuinely are. Releasing attack or switching targets resets tracking immediately, so a
+     * fresh press never inherits stale state.
+     */
+    private static void tickStallDetection(MinecraftClient mc, SBAdditionsConfig cfg) {
+        boolean holding = mc.options.attackKey.isPressed() && mc.interactionManager.isBreakingBlock();
+        if (!holding) {
+            stallBlockPos = null;
+            stallTicksSinceChange = 0;
+            return;
+        }
+
+        net.minecraft.util.math.BlockPos pos =
+            mc.crosshairTarget instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK
+                ? bhr.getBlockPos() : null;
+        if (pos != null && mc.world != null && isStallIgnoredBlock(mc, cfg, pos)) {
+            // Never tracked at all — holding attack on one of these (e.g. a Puzzler puzzle torch)
+            // for a long time is normal, intentional behavior, not a real stall.
+            stallBlockPos = null;
+            stallTicksSinceChange = 0;
+            return;
+        }
+        if (pos == null || !pos.equals(stallBlockPos)) {
+            stallBlockPos = pos;
+            stallTicksSinceChange = 0;
+            return;
+        }
+
+        stallTicksSinceChange++;
+        if (stallTicksSinceChange < resolveStallTicks(mc, cfg, pos)) return;
+        stallTicksSinceChange = 0;
+        stallPauseTicks = cfg.miningStallPauseTicks;
+        abortMining(mc);
+        if (cfg.miningStallSound) {
+            AlertSound.play(cfg.miningStallSoundOverrideVolume, cfg.miningStallSoundVolumePercent,
+                cfg.miningStallSoundFile, net.minecraft.sound.SoundEvents.ENTITY_VILLAGER_NO, "Mining Stall");
+        }
+        if (cfg.miningStallCounter) {
+            miningStallCount++;
+            // Not the vanilla action bar — Hypixel SkyBlock's own stat HUD already occupies that
+            // slot and overwrites it every tick, making anything sent there invisible in practice.
+            StatusToast.show("[Mining Stall] Detected (" + miningStallCount + ")", 0xFFFF5555);
+        }
+    }
+
+    /**
+     * Some blocks legitimately take longer to actually break than others (harder blocks, or a
+     * deliberately-slower tool) — a single flat threshold was triggering too early on those.
+     * Checks {@code miningStallBlockOverrides} ("blockPattern ticks", first match wins, same
+     * pattern syntax as Tool Swap Rules) before falling back to the global
+     * {@code miningStallTicks}.
+     */
+    private static int resolveStallTicks(MinecraftClient mc, SBAdditionsConfig cfg, net.minecraft.util.math.BlockPos pos) {
+        net.minecraft.block.Block blk = mc.world.getBlockState(pos).getBlock();
+        String blockId   = Registries.BLOCK.getId(blk).toString();
+        String blockName = blk.getName().getString().toLowerCase();
+        for (String line : cfg.miningStallBlockOverrides) {
+            if (line == null || line.isBlank()) continue;
+            String[] parts = line.trim().split("\\s+", 2);
+            if (parts.length < 2) continue;
+            if (!matchesBlock(blockId, blockName, parts[0], cfg.toolSwapWildcard)) continue;
+            try { return Integer.parseInt(parts[1].trim()); } catch (NumberFormatException ignored) {}
+        }
+        return cfg.miningStallTicks;
+    }
+
+    /** Whether {@code pos} matches one of {@code miningStallIgnoreBlocks} — see that field's doc for
+     *  why some blocks (e.g. torches during the Crystal Hollows Puzzler puzzle) need to be exempted
+     *  from stall detection entirely rather than just given a longer threshold. */
+    private static boolean isStallIgnoredBlock(MinecraftClient mc, SBAdditionsConfig cfg, net.minecraft.util.math.BlockPos pos) {
+        net.minecraft.block.Block blk = mc.world.getBlockState(pos).getBlock();
+        String blockId   = Registries.BLOCK.getId(blk).toString();
+        String blockName = blk.getName().getString().toLowerCase();
+        for (String pattern : cfg.miningStallIgnoreBlocks) {
+            if (pattern == null || pattern.isBlank()) continue;
+            if (matchesBlock(blockId, blockName, pattern, cfg.toolSwapWildcard)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * True when a Pickobulus is somewhere in the hotbar and off cooldown. Uses vanilla's own
+     * item-cooldown tracking (the diagonal wedge that sweeps over a hotbar slot after using an
+     * item) — this only reflects reality if Pickobulus's ability actually uses that system rather
+     * than a custom lore-based countdown; if it doesn't, this will always read "ready".
+     */
+    private static boolean isPickobulusReady(MinecraftClient mc, SBAdditionsConfig cfg) {
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = mc.player.getInventory().getStack(i);
+            if (matchesItem(stack, cfg.toolSwapPickobulusPattern, cfg.toolSwapWildcard)) {
+                return !mc.player.getItemCooldownManager().isCoolingDown(stack);
+            }
+        }
+        return false; // no Pickobulus in hotbar at all
+    }
+
+    /** Raycasts along the player's look direction out to {@code range} blocks, ignoring normal interaction reach. */
+    private static BlockHitResult extendedBlockRaycast(MinecraftClient mc, double range) {
+        Vec3d eye = mc.player.getCameraPosVec(1.0f);
+        Vec3d look = mc.player.getRotationVec(1.0f);
+        Vec3d end = eye.add(look.multiply(range));
+        BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, end,
+                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+    }
+
+    /**
+     * Resets the client's own break-progress state (not just a server-side abort packet) so a
+     * hit landed with the wrong tool right before a swap doesn't count, and so a stall-pause
+     * actually freezes visible mining progress instead of a one-off packet the client-side
+     * ClientPlayerInteractionManager never learns about and keeps advancing past regardless.
+     * Called immediately at swap time (not just on a deferred following tick) — END_CLIENT_TICK
+     * runs after vanilla's own mining-progress processing for the tick, so waiting until the
+     * next tick's check left a 1-tick window where a swap-triggering hit could still register
+     * with the old tool.
+     */
+    private static void abortMining(MinecraftClient mc) {
+        mc.interactionManager.cancelBlockBreaking();
     }
 
     private static String getCurrentArea(MinecraftClient mc) {
@@ -295,14 +494,8 @@ public class ToolSwapper {
         };
     }
 
-    private static final java.util.Map<String, String> BLOCK_ALIASES = java.util.Map.of(
-        "mithril_all", "mithril|gray_wool|cyan_terracotta|light_blue_wool",
-        "mithril",     "mithril|gray_wool|cyan_terracotta|light_blue_wool",
-        "titanium",    "polished_diorite"
-    );
-
     private static boolean matchesBlock(String blockId, String blockName, String pattern, boolean wildcard) {
-        String resolved = BLOCK_ALIASES.getOrDefault(pattern.toLowerCase(), pattern);
+        String resolved = BlockGroups.resolve(pattern);
         if (resolved.contains("|")) {
             for (String sub : resolved.split("\\|"))
                 if (matchesBlockSingle(blockId, blockName, sub.trim(), wildcard)) return true;

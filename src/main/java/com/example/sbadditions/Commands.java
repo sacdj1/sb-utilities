@@ -1,9 +1,18 @@
 package com.example.sbadditions;
 
+import com.example.sbadditions.modules.MaterialChains;
+import com.example.sbadditions.modules.MaterialGoalScreen;
+import com.example.sbadditions.modules.MaterialGoalTracker;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,12 +27,77 @@ import java.util.function.Supplier;
 
 public class Commands {
 
-    private record CE(Supplier<String> getter, Function<String, String> setter) {}
+    private static final Logger LOGGER = LoggerFactory.getLogger("sb-additions");
+
+    public record CE(Supplier<String> getter, Function<String, String> setter) {}
+
+    /** Looks up a config entry by its /sbu config key (e.g. "toolswap.enabled") — exposed so
+     *  TeleportGuard can force-disable/restore arbitrary features by key without this class
+     *  needing to know about that feature at all. */
+    public static CE get(String key) { return CFG.get(key); }
+
+    /** Top-level command name → the ModMenu category label it corresponds to, for opening straight
+     *  to that category (see openModMenu below). Only the ones with a genuine 1:1 ModMenu category;
+     *  anything not listed here just opens the general screen instead. */
+    private static final java.util.Map<String, String> CATEGORY_FOR_COMMAND = java.util.Map.ofEntries(
+        java.util.Map.entry("group", "Block Groups"),
+        java.util.Map.entry("blockhighlight", "Block Highlight"),
+        java.util.Map.entry("wind", "Wind HUD"),
+        java.util.Map.entry("hud", "HUD"),
+        java.util.Map.entry("throttle", "Menu Throttle"),
+        java.util.Map.entry("teleportguard", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardactiveisland", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardcommand", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguarddisable", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardfarmingisland", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguarditem", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardminingisland", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardnpc", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("teleportguardpad", "Teleport/Camera Test Guard"),
+        java.util.Map.entry("nobreak", "No Break"),
+        java.util.Map.entry("nobreakrule", "No Break"),
+        java.util.Map.entry("nointeract", "No Interact"),
+        java.util.Map.entry("nointeractrule", "No Interact"),
+        java.util.Map.entry("toolswap", "Tool Swap"),
+        java.util.Map.entry("stallblock", "Mining Stall Detection"),
+        java.util.Map.entry("stallignore", "Mining Stall Detection"),
+        java.util.Map.entry("creeperwarning", "Creeper Warning"),
+        java.util.Map.entry("angrymob", "Angry Mob Warning"),
+        java.util.Map.entry("toolswapweapon", "Weapon Swap"),
+        java.util.Map.entry("material", "Material Goals"),
+        java.util.Map.entry("deployhelper", "Deploy Helper"),
+        java.util.Map.entry("mob", "Mob Hitbox"),
+        java.util.Map.entry("autodeploy", "Automation"),
+        java.util.Map.entry("invisplayer", "Invisible Players")
+    );
+
+    /** Opens the ModMenu config screen — scrolled straight to categoryLabel's tab if given and
+     *  found, otherwise just the screen's default (first) category. cloth-config 21.11.153 has no
+     *  public "open on this category" API, but AbstractConfigScreen's selectedCategoryIndex field
+     *  is public and mutable, and getCategorizedEntries() preserves insertion order — so the index
+     *  can be found by matching the label text after the screen is already built. */
+    private static void openModMenu(String categoryLabel) {
+        var mc = net.minecraft.client.MinecraftClient.getInstance();
+        var screen = new ModMenuApiImpl().getModConfigScreenFactory().create(mc.currentScreen);
+        if (categoryLabel != null && screen instanceof me.shedaniel.clothconfig2.gui.AbstractConfigScreen configScreen) {
+            int index = 0;
+            for (var label : configScreen.getCategorizedEntries().keySet()) {
+                if (label.getString().equals(categoryLabel)) {
+                    configScreen.selectedCategoryIndex = index;
+                    break;
+                }
+                index++;
+            }
+        }
+        mc.setScreen(screen);
+    }
 
     private static final LinkedHashMap<String, CE> CFG = buildCfg();
 
     private static LinkedHashMap<String, CE> buildCfg() {
         var m = new LinkedHashMap<String, CE>();
+
+        b(m, "general.mute_weak_hit_sound", () -> SBAdditionsConfig.INSTANCE.muteWeakHitSound, v -> SBAdditionsConfig.INSTANCE.muteWeakHitSound = v);
 
         // Wind HUD
         b(m, "wind.enabled",               () -> SBAdditionsConfig.INSTANCE.windEnabled,              v -> SBAdditionsConfig.INSTANCE.windEnabled = v);
@@ -42,10 +116,15 @@ public class Commands {
         b(m, "hud.fps",                    () -> SBAdditionsConfig.INSTANCE.hudFpsEnabled,            v -> SBAdditionsConfig.INSTANCE.hudFpsEnabled = v);
         b(m, "hud.border",                 () -> SBAdditionsConfig.INSTANCE.hudBorderEnabled,          v -> SBAdditionsConfig.INSTANCE.hudBorderEnabled = v);
         b(m, "hud.tps",                    () -> SBAdditionsConfig.INSTANCE.hudTpsEnabled,            v -> SBAdditionsConfig.INSTANCE.hudTpsEnabled = v);
+        b(m, "hud.held_item",              () -> SBAdditionsConfig.INSTANCE.heldItemHudEnabled,       v -> SBAdditionsConfig.INSTANCE.heldItemHudEnabled = v);
+        d(m, "hud.held_item_scale",        () -> (double) SBAdditionsConfig.INSTANCE.heldItemHudScale, v -> SBAdditionsConfig.INSTANCE.heldItemHudScale = (float) Math.max(0.25, v));
+        b(m, "hud.cooldown_timers",        () -> SBAdditionsConfig.INSTANCE.cooldownTimersHudEnabled, v -> SBAdditionsConfig.INSTANCE.cooldownTimersHudEnabled = v);
+        d(m, "hud.cooldown_timers_scale",  () -> (double) SBAdditionsConfig.INSTANCE.cooldownTimersHudScale, v -> SBAdditionsConfig.INSTANCE.cooldownTimersHudScale = (float) Math.max(0.25, v));
         b(m, "hud.clock",                  () -> SBAdditionsConfig.INSTANCE.hudClockEnabled,          v -> SBAdditionsConfig.INSTANCE.hudClockEnabled = v);
         b(m, "hud.clock_12hour",           () -> SBAdditionsConfig.INSTANCE.hudClock12Hour,             v -> SBAdditionsConfig.INSTANCE.hudClock12Hour = v);
-        b(m, "hud.locked",                 () -> SBAdditionsConfig.INSTANCE.hudLocked,                v -> SBAdditionsConfig.INSTANCE.hudLocked = v);
+        b(m, "hud.edit_mode",              () -> SBAdditionsConfig.INSTANCE.hudEditMode,              v -> SBAdditionsConfig.INSTANCE.hudEditMode = v);
         i(m, "hud.alpha",                  () -> SBAdditionsConfig.INSTANCE.hudAlpha,                 v -> SBAdditionsConfig.INSTANCE.hudAlpha = Math.max(0, Math.min(255, v)));
+        i(m, "hud.ping_interval",          () -> SBAdditionsConfig.INSTANCE.hudPingIntervalTicks,     v -> SBAdditionsConfig.INSTANCE.hudPingIntervalTicks = Math.max(1, v));
 
         // Tool Swap
         b(m, "toolswap.enabled",           () -> SBAdditionsConfig.INSTANCE.toolSwapEnabled,          v -> SBAdditionsConfig.INSTANCE.toolSwapEnabled = v);
@@ -70,6 +149,127 @@ public class Commands {
         b(m, "nointeract.prevent_use",     () -> SBAdditionsConfig.INSTANCE.noInteractPreventUse,     v -> SBAdditionsConfig.INSTANCE.noInteractPreventUse = v);
         b(m, "nointeract.prevent_ability", () -> SBAdditionsConfig.INSTANCE.noInteractPreventAbility, v -> SBAdditionsConfig.INSTANCE.noInteractPreventAbility = v);
         b(m, "nointeract.whitelist",       () -> SBAdditionsConfig.INSTANCE.noInteractWhitelist,      v -> SBAdditionsConfig.INSTANCE.noInteractWhitelist = v);
+
+        // Material Goals
+        b(m, "goal.sack_tracking",         () -> SBAdditionsConfig.INSTANCE.materialGoalsSackTracking, v -> SBAdditionsConfig.INSTANCE.materialGoalsSackTracking = v);
+        b(m, "goal.show_raw",              () -> SBAdditionsConfig.INSTANCE.materialGoalsShowRaw,      v -> SBAdditionsConfig.INSTANCE.materialGoalsShowRaw = v);
+        b(m, "goal.hud",                   () -> SBAdditionsConfig.INSTANCE.materialGoalsHudEnabled,   v -> SBAdditionsConfig.INSTANCE.materialGoalsHudEnabled = v);
+        d(m, "goal.hud_scale",             () -> (double) SBAdditionsConfig.INSTANCE.materialGoalsHudScale, v -> SBAdditionsConfig.INSTANCE.materialGoalsHudScale = (float) Math.max(0.25, Math.min(4.0, v)));
+
+        // Auto Deploy
+        b(m, "autodeploy.enabled",         () -> SBAdditionsConfig.INSTANCE.autoDeployEnabled,         v -> SBAdditionsConfig.INSTANCE.autoDeployEnabled = v);
+        b(m, "autodeploy.hud",             () -> SBAdditionsConfig.INSTANCE.autoDeployHudEnabled,      v -> SBAdditionsConfig.INSTANCE.autoDeployHudEnabled = v);
+        b(m, "autodeploy.world_detection", () -> SBAdditionsConfig.INSTANCE.autoDeployWorldDetection,  v -> SBAdditionsConfig.INSTANCE.autoDeployWorldDetection = v);
+        d(m, "autodeploy.world_range",     () -> SBAdditionsConfig.INSTANCE.autoDeployWorldRange,      v -> SBAdditionsConfig.INSTANCE.autoDeployWorldRange = v);
+        b(m, "autodeploy.reset_on_toggle", () -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnToggle,        v -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnToggle = v);
+        b(m, "autodeploy.reset_on_server_swap", () -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnIslandChange, v -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnIslandChange = v);
+        b(m, "autodeploy.fire_on_server_swap",  () -> SBAdditionsConfig.INSTANCE.autoDeployFireOnIslandChange,       v -> SBAdditionsConfig.INSTANCE.autoDeployFireOnIslandChange = v);
+        i(m, "autodeploy.server_swap_delay",    () -> SBAdditionsConfig.INSTANCE.autoDeployServerSwapDelayTicks,     v -> SBAdditionsConfig.INSTANCE.autoDeployServerSwapDelayTicks = Math.max(0, v));
+        i(m, "autodeploy.swap_delay",      () -> SBAdditionsConfig.INSTANCE.autoDeploySwapDelayTicks,           v -> SBAdditionsConfig.INSTANCE.autoDeploySwapDelayTicks = Math.max(0, v));
+        i(m, "autodeploy.swap_back_delay", () -> SBAdditionsConfig.INSTANCE.autoDeploySwapBackDelayTicks,       v -> SBAdditionsConfig.INSTANCE.autoDeploySwapBackDelayTicks = Math.max(0, v));
+
+        // Block Highlight
+        b(m, "blockhighlight.enabled",       () -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled,      v -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled = v);
+        i(m, "blockhighlight.scan_radius",   () -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius,   v -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius = v);
+        i(m, "blockhighlight.scan_interval", () -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval, v -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval = Math.max(1, v));
+        i(m, "blockhighlight.color_r",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorR,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorR = v);
+        i(m, "blockhighlight.color_g",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorG,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorG = v);
+        i(m, "blockhighlight.color_b",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorB,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorB = v);
+        i(m, "blockhighlight.alpha",         () -> SBAdditionsConfig.INSTANCE.blockHighlightAlpha,        v -> SBAdditionsConfig.INSTANCE.blockHighlightAlpha = v);
+        b(m, "mob.enabled",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxEnabled,           v -> SBAdditionsConfig.INSTANCE.mobHitboxEnabled = v);
+        d(m, "mob.range",                    () -> SBAdditionsConfig.INSTANCE.mobHitboxRange,             v -> SBAdditionsConfig.INSTANCE.mobHitboxRange = Math.max(1.0, v));
+        i(m, "mob.color_r",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxColorR,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorR = v);
+        i(m, "mob.color_g",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxColorG,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorG = v);
+        i(m, "mob.color_b",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxColorB,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorB = v);
+        i(m, "mob.alpha",                    () -> SBAdditionsConfig.INSTANCE.mobHitboxColorA,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorA = v);
+        d(m, "mob.line_width",               () -> (double) SBAdditionsConfig.INSTANCE.mobHitboxLineWidth, v -> SBAdditionsConfig.INSTANCE.mobHitboxLineWidth = (float) Math.max(0.5, v));
+        b(m, "mob.exact_match",              () -> SBAdditionsConfig.INSTANCE.mobHitboxExactMatch,        v -> SBAdditionsConfig.INSTANCE.mobHitboxExactMatch = v);
+        i(m, "mob.max_rendered",             () -> SBAdditionsConfig.INSTANCE.mobHitboxMaxRendered,       v -> SBAdditionsConfig.INSTANCE.mobHitboxMaxRendered = Math.max(0, v));
+
+        // Deploy Helper
+        b(m, "deployhelper.enabled",            () -> SBAdditionsConfig.INSTANCE.deployHelperEnabled,               v -> SBAdditionsConfig.INSTANCE.deployHelperEnabled = v);
+        b(m, "deployhelper.hud",                () -> SBAdditionsConfig.INSTANCE.deployHelperHudEnabled,            v -> SBAdditionsConfig.INSTANCE.deployHelperHudEnabled = v);
+        d(m, "deployhelper.hud_scale",           () -> (double) SBAdditionsConfig.INSTANCE.deployHelperHudScale,     v -> SBAdditionsConfig.INSTANCE.deployHelperHudScale = (float) Math.max(0.25, Math.min(4.0, v)));
+        b(m, "deployhelper.alert",              () -> SBAdditionsConfig.INSTANCE.deployHelperAlert,                 v -> SBAdditionsConfig.INSTANCE.deployHelperAlert = v);
+        b(m, "deployhelper.sound",              () -> SBAdditionsConfig.INSTANCE.deployHelperSound,                 v -> SBAdditionsConfig.INSTANCE.deployHelperSound = v);
+        i(m, "deployhelper.sound_volume",       () -> SBAdditionsConfig.INSTANCE.deployHelperSoundVolumePercent,    v -> SBAdditionsConfig.INSTANCE.deployHelperSoundVolumePercent = v);
+        b(m, "deployhelper.sound_override_volume", () -> SBAdditionsConfig.INSTANCE.deployHelperSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.deployHelperSoundOverrideVolume = v);
+        s(m, "deployhelper.sound_file",         () -> SBAdditionsConfig.INSTANCE.deployHelperSoundFile,             v -> SBAdditionsConfig.INSTANCE.deployHelperSoundFile = v);
+        b(m, "deployhelper.reset_on_toggle",    () -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnToggle,    v -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnToggle = v);
+        b(m, "deployhelper.reset_on_server_swap", () -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnIslandChange, v -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnIslandChange = v);
+        i(m, "deployhelper.server_swap_delay",    () -> SBAdditionsConfig.INSTANCE.deployHelperServerSwapDelayTicks,     v -> SBAdditionsConfig.INSTANCE.deployHelperServerSwapDelayTicks = Math.max(0, v));
+
+        // Tool Swap — Pickobulus
+        b(m, "toolswap.pickobulus_override", () -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusOverride, v -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusOverride = v);
+        s(m, "toolswap.pickobulus_pattern",  () -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusPattern,  v -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusPattern = v);
+        d(m, "toolswap.pickobulus_range",    () -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusRange,    v -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusRange = v);
+        b(m, "toolswap.stall_detection",     () -> SBAdditionsConfig.INSTANCE.miningStallDetectionEnabled, v -> SBAdditionsConfig.INSTANCE.miningStallDetectionEnabled = v);
+        i(m, "toolswap.stall_ticks",         () -> SBAdditionsConfig.INSTANCE.miningStallTicks,            v -> SBAdditionsConfig.INSTANCE.miningStallTicks = v);
+        i(m, "toolswap.stall_pause_ticks",   () -> SBAdditionsConfig.INSTANCE.miningStallPauseTicks,       v -> SBAdditionsConfig.INSTANCE.miningStallPauseTicks = v);
+        b(m, "toolswap.stall_sound",         () -> SBAdditionsConfig.INSTANCE.miningStallSound,            v -> SBAdditionsConfig.INSTANCE.miningStallSound = v);
+        i(m, "toolswap.stall_sound_volume",  () -> SBAdditionsConfig.INSTANCE.miningStallSoundVolumePercent, v -> SBAdditionsConfig.INSTANCE.miningStallSoundVolumePercent = v);
+        b(m, "toolswap.stall_sound_override_volume", () -> SBAdditionsConfig.INSTANCE.miningStallSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.miningStallSoundOverrideVolume = v);
+        s(m, "toolswap.stall_sound_file",    () -> SBAdditionsConfig.INSTANCE.miningStallSoundFile,        v -> SBAdditionsConfig.INSTANCE.miningStallSoundFile = v);
+        b(m, "toolswap.stall_counter",       () -> SBAdditionsConfig.INSTANCE.miningStallCounter,          v -> SBAdditionsConfig.INSTANCE.miningStallCounter = v);
+        b(m, "toolswap.stall_hud",           () -> SBAdditionsConfig.INSTANCE.miningStallHudEnabled,       v -> SBAdditionsConfig.INSTANCE.miningStallHudEnabled = v);
+
+        // Creeper Warning
+        b(m, "creeperwarning.enabled",             () -> SBAdditionsConfig.INSTANCE.creeperWarningEnabled,           v -> SBAdditionsConfig.INSTANCE.creeperWarningEnabled = v);
+        d(m, "creeperwarning.range",               () -> SBAdditionsConfig.INSTANCE.creeperWarningRange,             v -> SBAdditionsConfig.INSTANCE.creeperWarningRange = Math.max(1.0, v));
+        b(m, "creeperwarning.alert",               () -> SBAdditionsConfig.INSTANCE.creeperWarningAlert,             v -> SBAdditionsConfig.INSTANCE.creeperWarningAlert = v);
+        b(m, "creeperwarning.sound",               () -> SBAdditionsConfig.INSTANCE.creeperWarningSound,             v -> SBAdditionsConfig.INSTANCE.creeperWarningSound = v);
+        i(m, "creeperwarning.sound_volume",        () -> SBAdditionsConfig.INSTANCE.creeperWarningSoundVolumePercent, v -> SBAdditionsConfig.INSTANCE.creeperWarningSoundVolumePercent = v);
+        b(m, "creeperwarning.sound_override_volume", () -> SBAdditionsConfig.INSTANCE.creeperWarningSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.creeperWarningSoundOverrideVolume = v);
+        s(m, "creeperwarning.sound_file",          () -> SBAdditionsConfig.INSTANCE.creeperWarningSoundFile,         v -> SBAdditionsConfig.INSTANCE.creeperWarningSoundFile = v);
+        b(m, "creeperwarning.directional_sound",   () -> SBAdditionsConfig.INSTANCE.creeperWarningDirectionalSound,  v -> SBAdditionsConfig.INSTANCE.creeperWarningDirectionalSound = v);
+        b(m, "creeperwarning.require_ignited",     () -> SBAdditionsConfig.INSTANCE.creeperWarningRequireIgnited,    v -> SBAdditionsConfig.INSTANCE.creeperWarningRequireIgnited = v);
+        b(m, "creeperwarning.require_facing",      () -> SBAdditionsConfig.INSTANCE.creeperWarningRequireFacing,     v -> SBAdditionsConfig.INSTANCE.creeperWarningRequireFacing = v);
+        d(m, "creeperwarning.facing_angle",        () -> SBAdditionsConfig.INSTANCE.creeperWarningFacingAngleDegrees, v -> SBAdditionsConfig.INSTANCE.creeperWarningFacingAngleDegrees = Math.max(0.0, Math.min(180.0, v)));
+        i(m, "creeperwarning.facing_ticks",        () -> SBAdditionsConfig.INSTANCE.creeperWarningFacingTicks,       v -> SBAdditionsConfig.INSTANCE.creeperWarningFacingTicks = Math.max(0, v));
+        b(m, "creeperwarning.arrow",               () -> SBAdditionsConfig.INSTANCE.creeperWarningArrowEnabled,      v -> SBAdditionsConfig.INSTANCE.creeperWarningArrowEnabled = v);
+        i(m, "creeperwarning.arrow_radius",        () -> SBAdditionsConfig.INSTANCE.creeperWarningArrowRadius,       v -> SBAdditionsConfig.INSTANCE.creeperWarningArrowRadius = v);
+
+        // Angry Mob Warning
+        b(m, "angrymob.enabled",             () -> SBAdditionsConfig.INSTANCE.angryMobWarningEnabled,             v -> SBAdditionsConfig.INSTANCE.angryMobWarningEnabled = v);
+        d(m, "angrymob.range",               () -> SBAdditionsConfig.INSTANCE.angryMobWarningRange,               v -> SBAdditionsConfig.INSTANCE.angryMobWarningRange = Math.max(1.0, v));
+        b(m, "angrymob.alert",               () -> SBAdditionsConfig.INSTANCE.angryMobWarningAlert,               v -> SBAdditionsConfig.INSTANCE.angryMobWarningAlert = v);
+        b(m, "angrymob.sound",               () -> SBAdditionsConfig.INSTANCE.angryMobWarningSound,               v -> SBAdditionsConfig.INSTANCE.angryMobWarningSound = v);
+        i(m, "angrymob.sound_volume",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundVolumePercent,  v -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundVolumePercent = v);
+        b(m, "angrymob.sound_override_volume", () -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundOverrideVolume = v);
+        s(m, "angrymob.sound_file",          () -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundFile,           v -> SBAdditionsConfig.INSTANCE.angryMobWarningSoundFile = v);
+        b(m, "angrymob.directional_sound",   () -> SBAdditionsConfig.INSTANCE.angryMobWarningDirectionalSound,    v -> SBAdditionsConfig.INSTANCE.angryMobWarningDirectionalSound = v);
+        b(m, "angrymob.arrow",               () -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowEnabled,        v -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowEnabled = v);
+        i(m, "angrymob.arrow_radius",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowRadius,         v -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowRadius = v);
+        d(m, "angrymob.facing_angle",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingAngleDegrees,  v -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingAngleDegrees = Math.max(0.0, Math.min(180.0, v)));
+        i(m, "angrymob.facing_ticks",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingTicks,         v -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingTicks = Math.max(0, v));
+        b(m, "angrymob.exclude_invisible",   () -> SBAdditionsConfig.INSTANCE.angryMobWarningExcludeInvisible,    v -> SBAdditionsConfig.INSTANCE.angryMobWarningExcludeInvisible = v);
+
+        // Menu Throttle Detection
+        b(m, "throttle.enabled",             () -> SBAdditionsConfig.INSTANCE.menuThrottleDetectionEnabled, v -> SBAdditionsConfig.INSTANCE.menuThrottleDetectionEnabled = v);
+        b(m, "throttle.auto_close",          () -> SBAdditionsConfig.INSTANCE.menuThrottleAutoClose,        v -> SBAdditionsConfig.INSTANCE.menuThrottleAutoClose = v);
+        b(m, "throttle.sound",               () -> SBAdditionsConfig.INSTANCE.menuThrottleSound,            v -> SBAdditionsConfig.INSTANCE.menuThrottleSound = v);
+        i(m, "throttle.sound_volume",        () -> SBAdditionsConfig.INSTANCE.menuThrottleSoundVolumePercent, v -> SBAdditionsConfig.INSTANCE.menuThrottleSoundVolumePercent = v);
+        b(m, "throttle.sound_override_volume", () -> SBAdditionsConfig.INSTANCE.menuThrottleSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.menuThrottleSoundOverrideVolume = v);
+        s(m, "throttle.sound_file",          () -> SBAdditionsConfig.INSTANCE.menuThrottleSoundFile,        v -> SBAdditionsConfig.INSTANCE.menuThrottleSoundFile = v);
+        b(m, "teleportguard.enabled",        () -> SBAdditionsConfig.INSTANCE.teleportGuardEnabled,         v -> SBAdditionsConfig.INSTANCE.teleportGuardEnabled = v);
+        i(m, "teleportguard.pause_ticks",    () -> SBAdditionsConfig.INSTANCE.teleportGuardPauseTicks,      v -> SBAdditionsConfig.INSTANCE.teleportGuardPauseTicks = v);
+        b(m, "teleportguard.alert",          () -> SBAdditionsConfig.INSTANCE.teleportGuardAlert,           v -> SBAdditionsConfig.INSTANCE.teleportGuardAlert = v);
+        b(m, "teleportguard.sound",          () -> SBAdditionsConfig.INSTANCE.teleportGuardSound,           v -> SBAdditionsConfig.INSTANCE.teleportGuardSound = v);
+        i(m, "teleportguard.sound_volume",   () -> SBAdditionsConfig.INSTANCE.teleportGuardSoundVolumePercent, v -> SBAdditionsConfig.INSTANCE.teleportGuardSoundVolumePercent = v);
+        b(m, "teleportguard.sound_override_volume", () -> SBAdditionsConfig.INSTANCE.teleportGuardSoundOverrideVolume, v -> SBAdditionsConfig.INSTANCE.teleportGuardSoundOverrideVolume = v);
+        s(m, "teleportguard.sound_file",     () -> SBAdditionsConfig.INSTANCE.teleportGuardSoundFile,       v -> SBAdditionsConfig.INSTANCE.teleportGuardSoundFile = v);
+        b(m, "teleportguard.suppress_after_action", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressAfterAction, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressAfterAction = v);
+        i(m, "teleportguard.suppress_window_ticks", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressWindowTicks, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressWindowTicks = v);
+        i(m, "teleportguard.respawn_suppress_window_ticks", () -> SBAdditionsConfig.INSTANCE.teleportGuardRespawnSuppressWindowTicks, v -> SBAdditionsConfig.INSTANCE.teleportGuardRespawnSuppressWindowTicks = v);
+        b(m, "teleportguard.suppress_on_pad", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnPad, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnPad = v);
+        b(m, "teleportguard.suppress_on_bedrock", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnBedrock, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnBedrock = v);
+        b(m, "teleportguard.warn_on_mining_island", () -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnMiningIsland, v -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnMiningIsland = v);
+        b(m, "teleportguard.warn_on_farming_island", () -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnFarmingIsland, v -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnFarmingIsland = v);
+        b(m, "teleportguard.only_on_certain_islands", () -> SBAdditionsConfig.INSTANCE.teleportGuardOnlyOnCertainIslands, v -> SBAdditionsConfig.INSTANCE.teleportGuardOnlyOnCertainIslands = v);
+        d(m, "throttle.cooldown_sec",        () -> SBAdditionsConfig.INSTANCE.menuThrottleCooldownSec,      v -> SBAdditionsConfig.INSTANCE.menuThrottleCooldownSec = v);
+
+        // Invisible players — SSBU only forces their name tag visible, nothing else
+        b(m, "invisplayer.show_nametag",   () -> SBAdditionsConfig.INSTANCE.invisPlayerShowNameTag,    v -> SBAdditionsConfig.INSTANCE.invisPlayerShowNameTag = v);
 
         return m;
     }
@@ -106,6 +306,11 @@ public class Commands {
         ));
     }
 
+    private static void s(LinkedHashMap<String, CE> m, String key,
+            Supplier<String> get, Consumer<String> set) {
+        m.put(key, new CE(get, raw -> { set.accept(raw.trim()); return null; }));
+    }
+
     @SuppressWarnings("unused")
     private static void i(LinkedHashMap<String, CE> m, String key,
             IntSupplier get, IntConsumer set) {
@@ -124,16 +329,255 @@ public class Commands {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
             dispatcher.register(
                 ClientCommandManager.literal("ssbu")
-                    .then(blockListBranch("nobreak",       () -> SBAdditionsConfig.INSTANCE.noBreakBlocks,    "No Break block list"))
-                    .then(blockListBranch("nobreakrule",   () -> SBAdditionsConfig.INSTANCE.noBreakRules,     "No Break rules (block tool)"))
-                    .then(blockListBranch("nointeract",    () -> SBAdditionsConfig.INSTANCE.noInteractBlocks, "No Interact block list"))
-                    .then(blockListBranch("nointeractrule",() -> SBAdditionsConfig.INSTANCE.noInteractRules,  "No Interact rules (block tool)"))
-                    .then(blockListBranch("toolswap",       () -> SBAdditionsConfig.INSTANCE.toolSwapRules,        "Tool Swap rules"))
-                    .then(blockListBranch("toolswapweapon", () -> SBAdditionsConfig.INSTANCE.toolSwapWeaponRules, "Tool Swap weapon rules"))
+                    .executes(ctx -> {
+                        openModMenu(null);
+                        return 1;
+                    })
+                    .then(helpBranch())
+                    .then(blockListBranch("nobreak",       () -> SBAdditionsConfig.INSTANCE.noBreakBlocks,    "No Break block list")
+                        .then(scopedConfigBranch("nobreak", "nobreak")))
+                    .then(blockListBranch("nobreakrule",   () -> SBAdditionsConfig.INSTANCE.noBreakRules,     "No Break rules (block tool)",
+                        "blockPattern toolPattern — the tool you must be holding for breaking to be allowed"))
+                    .then(blockListBranch("nointeract",    () -> SBAdditionsConfig.INSTANCE.noInteractBlocks, "No Interact block list")
+                        .then(scopedConfigBranch("nointeract", "nointeract")))
+                    .then(blockListBranch("nointeractrule",() -> SBAdditionsConfig.INSTANCE.noInteractRules,  "No Interact rules (block tool)",
+                        "blockPattern toolPattern — the tool you must be holding for interacting to be allowed"))
+                    .then(blockListBranch("toolswap",       () -> SBAdditionsConfig.INSTANCE.toolSwapRules,        "Tool Swap rules",
+                        "blockPattern toolPattern [areaFilter] — swap to toolPattern when looking at blockPattern")
+                        .then(scopedConfigBranch("toolswap", "toolswap")))
+                    .then(blockListBranch("toolswapweapon", () -> SBAdditionsConfig.INSTANCE.toolSwapWeaponRules, "Tool Swap weapon rules",
+                        "entityPattern weaponPattern — swap to weaponPattern when looking at entityPattern"))
+                    .then(blockListBranch("autodeploy",     () -> SBAdditionsConfig.INSTANCE.autoDeployRules,     "Auto Deploy rules",
+                        "itemPattern durationSeconds [bufferSeconds] [place] — re-use itemPattern before its effect expires")
+                        .then(scopedConfigBranch("autodeploy", "autodeploy")))
+                    .then(blockListBranch("deployhelper",   () -> SBAdditionsConfig.INSTANCE.deployHelperRules,   "Deploy Helper rules",
+                        "itemPattern durationSeconds [bufferSeconds] — reminds you (sound + HUD) to re-use itemPattern before its effect expires")
+                        .then(scopedConfigBranch("deployhelper", "deployhelper")))
+                    .then(blockListBranch("material",       () -> SBAdditionsConfig.INSTANCE.materialChains,      "Material conversion chains",
+                        "chainId tier0id:pattern:1 tier1id:pattern:ratioFromPrevTier ... — see /ssbu goal for how these are used"))
+                    .then(blockListBranch("group",          () -> SBAdditionsConfig.INSTANCE.blockGroups,         "Block groups",
+                        "name weight pattern1|pattern2|... — a named alias other block patterns can reference by name"))
+                    .then(blockListBranch("blockhighlight", () -> SBAdditionsConfig.INSTANCE.blockHighlightBlocks, "Block Highlight block list",
+                        "blockPattern — registry ID, display name, or a Block Groups name")
+                        .then(scopedConfigBranch("blockhighlight", "blockhighlight")))
+                    .then(blockListBranch("mob",             () -> SBAdditionsConfig.INSTANCE.mobHitboxPatterns,   "Mob Hitbox patterns (any entity type)",
+                        "entityPattern — type name, display name, or custom name substring")
+                        .then(scopedConfigBranch("mob", "mob")))
+                    .then(blockListBranch("stallblock",     () -> SBAdditionsConfig.INSTANCE.miningStallBlockOverrides, "Mining Stall per-block tick overrides",
+                        "blockPattern ticks — overrides the global Stall Detect Ticks for blocks matching blockPattern"))
+                    .then(blockListBranch("stallignore",    () -> SBAdditionsConfig.INSTANCE.miningStallIgnoreBlocks, "Mining Stall ignored blocks",
+                        "blockPattern — never watched by stall detection at all, regardless of threshold (e.g. torch, for the "
+                        + "Crystal Hollows Puzzler puzzle)"))
+                    .then(goalBranch().then(scopedConfigBranch("goal", "goal")))
+                    .then(blockListBranch("teleportguarddisable", () -> SBAdditionsConfig.INSTANCE.teleportGuardForceDisableKeys, "Teleport Guard Force-Disable",
+                        "featureKey — e.g. toolswap.enabled; forced off for a few seconds whenever the server forcibly "
+                        + "repositions/reorients you (ordinary teleport or a staff camera test — no way to tell them "
+                        + "apart), restored once the pause ends; see /sb config list for all valid keys"))
+                    .then(blockListBranch("teleportguarditem", () -> SBAdditionsConfig.INSTANCE.teleportGuardActionItemPatterns, "Teleport Guard Action Items",
+                        "namePattern — e.g. \"ender pearl\"; right-clicking a matching held item suppresses the next "
+                        + "reposition from triggering the guard (it's an expected self-triggered ability, not a staff "
+                        + "check) — deliberately NOT any right-click/attack at all, since ordinary mining/combat has "
+                        + "nothing to do with teleporting"))
+                    .then(blockListBranch("teleportguardpad", () -> SBAdditionsConfig.INSTANCE.teleportGuardPadBlockPatterns, "Teleport Guard Pad Blocks",
+                        "blockPattern — e.g. \"gold_block\"; standing on a matching block suppresses the next "
+                        + "reposition (teleport pads are walked onto, not clicked, so the action-item list can't "
+                        + "catch them) — empty by default, add whatever block a specific pad uses once you hit a "
+                        + "false positive from it (F3 + look at the block to find its id)"))
+                    .then(blockListBranch("teleportguardcommand", () -> SBAdditionsConfig.INSTANCE.teleportGuardActionCommandPatterns, "Teleport Guard Action Commands",
+                        "commandPattern — e.g. \"warp\"; sending a matching command (no leading slash) suppresses the "
+                        + "next reposition, same idea as Action Items but for teleports triggered by a typed command "
+                        + "instead of right-clicking a held item"))
+                    .then(blockListBranch("teleportguardnpc", () -> SBAdditionsConfig.INSTANCE.teleportGuardActionNpcPatterns, "Teleport Guard Action NPCs",
+                        "npcNamePattern — e.g. \"fast travel\"; right-clicking a matching NPC suppresses the next "
+                        + "reposition, same idea as Action Items but for teleports triggered by an NPC instead of a "
+                        + "held item — empty by default, add the specific NPC's name once you hit a false positive"))
+                    .then(blockListBranch("teleportguardminingisland", () -> SBAdditionsConfig.INSTANCE.teleportGuardMiningIslandPatterns, "Teleport Guard Mining Island Patterns",
+                        "sidebarTextPattern — nags once per arrival if Teleport Guard isn't live and you've just entered "
+                        + "a matching island (see teleportguard.warn_on_mining_island)"))
+                    .then(blockListBranch("teleportguardfarmingisland", () -> SBAdditionsConfig.INSTANCE.teleportGuardFarmingIslandPatterns, "Teleport Guard Farming Island Patterns",
+                        "sidebarTextPattern — nags once per arrival if Teleport Guard isn't live and you've just entered "
+                        + "a matching island (see teleportguard.warn_on_farming_island)"))
+                    .then(blockListBranch("teleportguardactiveisland", () -> SBAdditionsConfig.INSTANCE.teleportGuardActiveIslandPatterns, "Teleport Guard Active Island Patterns",
+                        "sidebarTextPattern — when teleportguard.only_on_certain_islands is on, the guard is only live "
+                        + "while on a matching island; empty list = no restriction"))
+                    .then(configOnlyBranch("wind"))
+                    .then(configOnlyBranch("hud"))
+                    .then(configOnlyBranch("throttle"))
+                    .then(configOnlyBranch("teleportguard"))
+                    .then(configOnlyBranch("invisplayer"))
+                    .then(configOnlyBranch("creeperwarning"))
+                    .then(configOnlyBranch("angrymob"))
+                    .then(profileBranch())
                     .then(configBranch())
                     .then(debugBranch())
             )
         );
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> helpBranch() {
+        return ClientCommandManager.literal("help")
+            .executes(ctx -> {
+                var src = ctx.getSource();
+                src.sendFeedback(Text.literal("=== SSBU Commands ===").formatted(Formatting.GOLD));
+
+                src.sendFeedback(Text.literal("Pattern/rule lists — each supports: list, add <x>, remove <x>, set <x1> <x2> ..., clear")
+                    .formatted(Formatting.YELLOW));
+                src.sendFeedback(Text.literal("  nobreak         blocks No Break prevents breaking"));
+                src.sendFeedback(Text.literal("  nobreakrule     per-tool No Break exceptions (block tool)"));
+                src.sendFeedback(Text.literal("  nointeract      blocks No Interact prevents right-clicking"));
+                src.sendFeedback(Text.literal("  nointeractrule  per-tool No Interact exceptions (block tool)"));
+                src.sendFeedback(Text.literal("  toolswap        block→tool swap rules (block tool [area])"));
+                src.sendFeedback(Text.literal("  toolswapweapon  entity→weapon swap rules (entity weapon)"));
+                src.sendFeedback(Text.literal("  autodeploy      item re-use rules (item duration [buffer] [place])"));
+                src.sendFeedback(Text.literal("  material        material conversion chains (used by Goals)"));
+                src.sendFeedback(Text.literal("  stallblock      Mining Stall per-block tick overrides (blockPattern ticks)"));
+                src.sendFeedback(Text.literal("  stallignore     blocks never watched by stall detection at all (e.g. torch)"));
+                src.sendFeedback(Text.literal("  group           shared block-name aliases other lists can reference by name"));
+                src.sendFeedback(Text.literal("Run any of the above with no arguments to see its exact syntax."));
+
+                src.sendFeedback(Text.literal("Material Goals:").formatted(Formatting.YELLOW));
+                src.sendFeedback(Text.literal("  goal list                          show progress on active goals"));
+                src.sendFeedback(Text.literal("  goal add <chain> <tier> <amount>   set an absolute target"));
+                src.sendFeedback(Text.literal("  goal need <chain> <tier> <amount>  starts at 0/amount, ignores what you already have"));
+                src.sendFeedback(Text.literal("  goal quick <material> <amount>     same as need, but for ANY material — no chain required"));
+                src.sendFeedback(Text.literal("  goal sack <index> <true|false>     toggle sack tracking for one goal (default set by config goal.sack_tracking)"));
+                src.sendFeedback(Text.literal("  goal remove <index>                remove one goal"));
+                src.sendFeedback(Text.literal("  goal clear                         remove all goals"));
+                src.sendFeedback(Text.literal("  goal open                          open the Goal screen"));
+
+                src.sendFeedback(Text.literal("Settings:").formatted(Formatting.YELLOW));
+                src.sendFeedback(Text.literal("  <feature> config list | get <key> | set <key> <value>   e.g. /ssbu toolswap config set wildcard true"));
+                src.sendFeedback(Text.literal("  scalar-only features: wind, hud, throttle, invisplayer"));
+                src.sendFeedback(Text.literal("  config list | get <key> | set <key> <value>   the same " + CFG.size() + " keys, but global (dotted, e.g. toolswap.wildcard)"));
+                src.sendFeedback(Text.literal("  config export   copy your whole config to the clipboard, to share it"));
+                src.sendFeedback(Text.literal("  config import   load a config someone pasted into your clipboard"));
+
+                src.sendFeedback(Text.literal("Config Profiles:").formatted(Formatting.YELLOW));
+                src.sendFeedback(Text.literal("  profile list                       show all profiles, active one marked"));
+                src.sendFeedback(Text.literal("  profile switch <name>              swap your whole settings to that profile"));
+                src.sendFeedback(Text.literal("  profile new <name>                 snapshot current settings as a new profile"));
+                src.sendFeedback(Text.literal("  profile newdefault <name>          create a new profile with default settings"));
+                src.sendFeedback(Text.literal("  profile copy <src> <dest>          duplicate a profile under a new name"));
+                src.sendFeedback(Text.literal("  profile rename <old> <new>         rename a profile"));
+                src.sendFeedback(Text.literal("  profile delete <name>              delete a profile (not the active one)"));
+                src.sendFeedback(Text.literal("  profile open                       open the Profiles screen (also Right Ctrl)"));
+
+                src.sendFeedback(Text.literal("Debug:").formatted(Formatting.YELLOW));
+                src.sendFeedback(Text.literal("  debug sb   dump the sidebar scoreboard (for diagnosing broken text/icon matching)"));
+
+                src.sendFeedback(Text.literal("Tip: Numpad 9 opens a quick clickable toggle panel for the main feature switches.")
+                    .formatted(Formatting.GRAY));
+                return 1;
+            });
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> profileBranch() {
+
+        return ClientCommandManager.literal("profile")
+            .executes(ctx -> {
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[Profiles] Usage: /ssbu profile <list|switch <name>|new <name>|newdefault <name>|copy <src> <dest>|rename <old> <new>|delete <name>|open>  "
+                    + "— active: " + SBAdditionsConfig.INSTANCE.activeProfileName));
+                return 1;
+            })
+            .then(ClientCommandManager.literal("list")
+                .executes(ctx -> {
+                    List<String> names = ConfigProfiles.list();
+                    String active = SBAdditionsConfig.INSTANCE.activeProfileName;
+                    ctx.getSource().sendFeedback(Text.literal("[Profiles] " + names.size() + " profile(s):"));
+                    for (String n : names)
+                        ctx.getSource().sendFeedback(Text.literal((n.equalsIgnoreCase(active) ? "  > " : "    ") + n));
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("switch")
+                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .executes(ctx -> {
+                        String name = StringArgumentType.getString(ctx, "name");
+                        String err = ConfigProfiles.switchTo(name);
+                        ctx.getSource().sendFeedback(Text.literal(err != null ? "[Profiles] " + err : "[Profiles] Switched to '" + name + "'."));
+                        return err != null ? 0 : 1;
+                    })))
+            .then(ClientCommandManager.literal("new")
+                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+                    .executes(ctx -> {
+                        String name = StringArgumentType.getString(ctx, "name");
+                        boolean ok = ConfigProfiles.createFromCurrent(name);
+                        ctx.getSource().sendFeedback(Text.literal(ok
+                            ? "[Profiles] Created '" + name + "' from current settings."
+                            : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
+                        return ok ? 1 : 0;
+                    })))
+            .then(ClientCommandManager.literal("newdefault")
+                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+                    .executes(ctx -> {
+                        String name = StringArgumentType.getString(ctx, "name");
+                        boolean ok = ConfigProfiles.createDefault(name);
+                        ctx.getSource().sendFeedback(Text.literal(ok
+                            ? "[Profiles] Created '" + name + "' with default settings."
+                            : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
+                        return ok ? 1 : 0;
+                    })))
+            .then(ClientCommandManager.literal("copy")
+                .then(ClientCommandManager.argument("source", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("dest", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String source = StringArgumentType.getString(ctx, "source");
+                            String dest   = StringArgumentType.getString(ctx, "dest");
+                            boolean ok = ConfigProfiles.copy(source, dest);
+                            ctx.getSource().sendFeedback(Text.literal(ok
+                                ? "[Profiles] Copied '" + source + "' -> '" + dest + "'."
+                                : "[Profiles] Copy failed — check the source exists and the destination name is free."));
+                            return ok ? 1 : 0;
+                        }))))
+            .then(ClientCommandManager.literal("rename")
+                .then(ClientCommandManager.argument("old", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("new", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String oldName = StringArgumentType.getString(ctx, "old");
+                            String newName = StringArgumentType.getString(ctx, "new");
+                            boolean ok = ConfigProfiles.rename(oldName, newName);
+                            ctx.getSource().sendFeedback(Text.literal(ok
+                                ? "[Profiles] Renamed '" + oldName + "' -> '" + newName + "'."
+                                : "[Profiles] Rename failed — check the source exists and the destination name is free."));
+                            return ok ? 1 : 0;
+                        }))))
+            .then(ClientCommandManager.literal("delete")
+                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .executes(ctx -> {
+                        String name = StringArgumentType.getString(ctx, "name");
+                        boolean ok = ConfigProfiles.delete(name);
+                        ctx.getSource().sendFeedback(Text.literal(ok
+                            ? "[Profiles] Deleted '" + name + "'."
+                            : "[Profiles] Delete failed — can't delete the active profile (switch away first)."));
+                        return ok ? 1 : 0;
+                    })))
+            .then(ClientCommandManager.literal("open")
+                .executes(ctx -> {
+                    net.minecraft.client.MinecraftClient.getInstance().setScreen(new ConfigProfileScreen());
+                    return 1;
+                }));
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
@@ -147,7 +591,8 @@ public class Commands {
                     net.minecraft.scoreboard.ScoreboardObjective obj =
                             sb.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
                     if (obj == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No sidebar scoreboard.")); return 0; }
-                    ctx.getSource().sendFeedback(Text.literal("[Debug] Sidebar scoreboard lines:"));
+                    ctx.getSource().sendFeedback(Text.literal("[Debug] Sidebar scoreboard lines (also written to the log):"));
+                    LOGGER.info("[Debug] ==== Sidebar scoreboard dump ====");
                     int i = 0;
                     for (var entry : sb.getScoreboardEntries(obj)) {
                         if (entry.hidden()) continue;
@@ -157,10 +602,284 @@ public class Commands {
                         String suffix = team != null ? team.getSuffix().getString() : "";
                         String plain  = (prefix + name + suffix).replaceAll("§.", "");
                         String raw    = (prefix + name + suffix).replace("§", "[§]");
+                        String codepoints = codepointDump(plain);
                         ctx.getSource().sendFeedback(Text.literal(
                             "  [" + i + "] plain=\"" + plain + "\"  raw=\"" + raw + "\""));
+                        LOGGER.info("[{}] plain=\"{}\"  raw=\"{}\"  chars={}", i, plain, raw, codepoints);
                         i++;
                     }
+                    LOGGER.info("[Debug] ==== end dump ====");
+                    return 1;
+                }));
+    }
+
+    /** Lists every non-ASCII character in {@code s} as 'char' (U+XXXX) — used to pin down
+     *  exactly which symbol/codepoint Hypixel is sending when a scoreboard icon changes. */
+    private static String codepointDump(String s) {
+        StringBuilder out = new StringBuilder();
+        s.codePoints().forEach(cp -> {
+            if (cp > 127) {
+                if (out.length() > 0) out.append(' ');
+                out.append('\'').appendCodePoint(cp).append("' (U+")
+                   .append(String.format("%04X", cp)).append(')');
+            }
+        });
+        return out.length() == 0 ? "(none)" : out.toString();
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> goalBranch() {
+
+        return ClientCommandManager.literal("goal")
+            .executes(ctx -> {
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[Goals] Usage: /ssbu goal <list|add <chain> <tier> <amount>|need <chain> <tier> <amount>|quick <material> <amount>|remove <index>|sack <index> <true|false>|clear|open>"));
+                return 1;
+            })
+            .then(ClientCommandManager.literal("list")
+                .executes(ctx -> {
+                    net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                    var progress = MaterialGoalTracker.computeAll(mc);
+                    if (progress.isEmpty()) {
+                        ctx.getSource().sendFeedback(Text.literal("[Goals] None set. Use /ssbu goal add <chain> <tier> <amount>"));
+                        return 1;
+                    }
+                    ctx.getSource().sendFeedback(Text.literal("[Goals] " + progress.size() + " active:"));
+                    for (int i = 0; i < progress.size(); i++) {
+                        var p = progress.get(i);
+                        ctx.getSource().sendFeedback(Text.literal(String.format("  [%d] %s (%s): %.1f / %.1f (%d%%)%s",
+                            i, p.chain().id(), p.tier().id(), p.currentInTier(), p.targetInTier(), (int) (p.fraction() * 100),
+                            p.goal().sackTracking() ? "" : "  [sacks off]")));
+                    }
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("add")
+                .then(ClientCommandManager.argument("chain", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).keySet().stream()
+                            .filter(k -> k.toLowerCase().startsWith(prefix))
+                            .forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("tier", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            String chainId = StringArgumentType.getString(ctx, "chain");
+                            var chain = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).get(chainId);
+                            String prefix = builder.getRemaining().toLowerCase();
+                            if (chain != null)
+                                for (var t : chain.tiers())
+                                    if (t.id().toLowerCase().startsWith(prefix)) builder.suggest(t.id());
+                            return builder.buildFuture();
+                        })
+                        .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                            .executes(ctx -> {
+                                String chain  = StringArgumentType.getString(ctx, "chain");
+                                String tier   = StringArgumentType.getString(ctx, "tier");
+                                double amount = DoubleArgumentType.getDouble(ctx, "amount");
+                                SBAdditionsConfig.INSTANCE.materialGoals.add(chain + " " + tier + " " + amount
+                                    + " 0.0 " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
+                                SBAdditionsConfig.save();
+                                ctx.getSource().sendFeedback(Text.literal(
+                                    "[Goals] Added: " + chain + " (" + tier + ") x" + amount));
+                                return 1;
+                            })))))
+            .then(ClientCommandManager.literal("need")
+                .then(ClientCommandManager.argument("chain", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).keySet().stream()
+                            .filter(k -> k.toLowerCase().startsWith(prefix))
+                            .forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("tier", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            String chainId = StringArgumentType.getString(ctx, "chain");
+                            var chain = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).get(chainId);
+                            String prefix = builder.getRemaining().toLowerCase();
+                            if (chain != null)
+                                for (var t : chain.tiers())
+                                    if (t.id().toLowerCase().startsWith(prefix)) builder.suggest(t.id());
+                            return builder.buildFuture();
+                        })
+                        .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                            .executes(ctx -> {
+                                String chainId = StringArgumentType.getString(ctx, "chain");
+                                String tierId  = StringArgumentType.getString(ctx, "tier");
+                                double need     = DoubleArgumentType.getDouble(ctx, "amount");
+
+                                var chains = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains);
+                                var chain = chains.get(chainId);
+                                if (chain == null) {
+                                    ctx.getSource().sendFeedback(Text.literal("[Goals] Unknown chain: " + chainId));
+                                    return 0;
+                                }
+                                var tier = chain.tier(tierId);
+                                if (tier == null) {
+                                    ctx.getSource().sendFeedback(Text.literal("[Goals] Unknown tier: " + tierId));
+                                    return 0;
+                                }
+
+                                boolean sackTracking = SBAdditionsConfig.INSTANCE.materialGoalsSackTracking;
+                                double baseline = MaterialGoalTracker.currentBase(
+                                    SBAdditionsConfig.INSTANCE, chain, tierId, sackTracking);
+
+                                // Snapshot what you already have as the baseline, so progress starts at 0
+                                // and only counts material collected from this point on — whatever's
+                                // already in your bags/inventory doesn't get credited toward it.
+                                SBAdditionsConfig.INSTANCE.materialGoals.add(
+                                    chainId + " " + tierId + " " + need + " " + baseline
+                                    + " " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
+                                SBAdditionsConfig.save();
+                                ctx.getSource().sendFeedback(Text.literal(String.format(
+                                    "[Goals] Added: %s (%s) — starting at 0/%.1f, ignoring the %.1f you already have.",
+                                    chainId, tierId, need, MaterialChains.fromBase(chain, tierId, baseline))));
+                                return 1;
+                            })))))
+            .then(ClientCommandManager.literal("quick")
+                .then(ClientCommandManager.argument("material", StringArgumentType.string())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+                        MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).keySet().stream()
+                            .filter(k -> k.toLowerCase().startsWith(prefix))
+                            .forEach(names::add);
+                        // Also suggest whatever's actually in your inventory right now, so any
+                        // material works even if it isn't part of a pre-defined chain.
+                        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                        if (mc.player != null) {
+                            for (int i = 0; i < mc.player.getInventory().size(); i++) {
+                                var stack = mc.player.getInventory().getStack(i);
+                                if (stack.isEmpty()) continue;
+                                String norm = stack.getName().getString().replaceAll("§.", "")
+                                    .trim().toLowerCase().replace(' ', '_');
+                                if (norm.startsWith(prefix)) names.add(norm);
+                            }
+                        }
+                        names.forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                        .executes(ctx -> {
+                            String material = StringArgumentType.getString(ctx, "material").toLowerCase().replace(' ', '_');
+                            double need = DoubleArgumentType.getDouble(ctx, "amount");
+
+                            var chains = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains);
+                            if (!chains.containsKey(material)) {
+                                // Not a pre-defined chain — auto-register a plain single-tier one (no
+                                // ratio math, just a direct name/id match), so any SkyBlock material
+                                // works for goals without hand-authoring a chain first.
+                                SBAdditionsConfig.INSTANCE.materialChains.add(material + " base:" + material + ":1");
+                                chains = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains);
+                            }
+                            var chain = chains.get(material);
+
+                            boolean sackTracking = SBAdditionsConfig.INSTANCE.materialGoalsSackTracking;
+                            double baseline = MaterialGoalTracker.currentBase(
+                                SBAdditionsConfig.INSTANCE, chain, "base", sackTracking);
+
+                            SBAdditionsConfig.INSTANCE.materialGoals.add(material + " base " + need + " " + baseline
+                                + " " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal(String.format(
+                                "[Goals] Added: %s — starting at 0/%.1f, ignoring the %.1f you already have.",
+                                material, need, MaterialChains.fromBase(chain, "base", baseline))));
+                            return 1;
+                        }))))
+            .then(ClientCommandManager.literal("remove")
+                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+                    .suggests((ctx, builder) -> {
+                        List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
+                        for (int i = 0; i < goals.size(); i++) {
+                            var g = goals.get(i);
+                            builder.suggest(i, Text.literal(g.chainId() + " (" + g.tierId() + ") x" + g.targetAmount()));
+                        }
+                        return builder.buildFuture();
+                    })
+                    .executes(ctx -> {
+                        int index = IntegerArgumentType.getInteger(ctx, "index");
+                        List<String> goals = SBAdditionsConfig.INSTANCE.materialGoals;
+                        if (index < 0 || index >= goals.size()) {
+                            ctx.getSource().sendFeedback(Text.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
+                            return 0;
+                        }
+                        String removed = goals.remove(index);
+                        SBAdditionsConfig.save();
+                        ctx.getSource().sendFeedback(Text.literal("[Goals] Removed: " + removed));
+                        return 1;
+                    })))
+            .then(ClientCommandManager.literal("clear")
+                .executes(ctx -> {
+                    int count = SBAdditionsConfig.INSTANCE.materialGoals.size();
+                    SBAdditionsConfig.INSTANCE.materialGoals.clear();
+                    SBAdditionsConfig.save();
+                    ctx.getSource().sendFeedback(Text.literal("[Goals] Cleared " + count + " goal(s)."));
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("sack")
+                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+                    .suggests((ctx, builder) -> {
+                        List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
+                        for (int i = 0; i < goals.size(); i++) {
+                            var g = goals.get(i);
+                            builder.suggest(i, Text.literal(g.chainId() + " (" + g.tierId() + ") — sacks currently "
+                                + (g.sackTracking() ? "ON" : "OFF")));
+                        }
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> {
+                            int index = IntegerArgumentType.getInteger(ctx, "index");
+                            boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
+                            List<String> goals = SBAdditionsConfig.INSTANCE.materialGoals;
+                            if (index < 0 || index >= goals.size()) {
+                                ctx.getSource().sendFeedback(Text.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
+                                return 0;
+                            }
+                            List<MaterialGoalTracker.Goal> parsed = MaterialGoalTracker.parseGoals(List.of(goals.get(index)));
+                            if (parsed.isEmpty()) {
+                                ctx.getSource().sendFeedback(Text.literal("[Goals] Could not parse goal at index " + index));
+                                return 0;
+                            }
+                            var g = parsed.get(0);
+                            var updated = new MaterialGoalTracker.Goal(g.chainId(), g.tierId(), g.targetAmount(), g.baselineBase(), enabled);
+                            goals.set(index, updated.rawConfigLine());
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal(
+                                "[Goals] " + g.chainId() + " (" + g.tierId() + ") sack tracking: " + (enabled ? "ON" : "OFF")));
+                            return 1;
+                        }))))
+            .then(ClientCommandManager.literal("resetdata")
+                .executes(ctx -> {
+                    SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+                    cfg.materialSackBase.clear();
+                    cfg.materialGoalsAccumulatedNoSack.clear();
+                    cfg.materialGoalsAccumulatedNoSackByTier.clear();
+                    cfg.materialGoalsAccumulatedCombinedByTier.clear();
+                    cfg.materialGoalsAccumulatedSeeded = false;
+                    com.example.sbadditions.modules.SackScanner.forceRescan();
+
+                    // Zero out every active goal's baseline too, so progress genuinely restarts
+                    // from 0/target instead of needing to out-gain a stale baseline captured
+                    // against the old (possibly corrupted) data.
+                    List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(cfg.materialGoals);
+                    List<String> rewritten = new java.util.ArrayList<>();
+                    for (var g : goals) {
+                        rewritten.add(new MaterialGoalTracker.Goal(
+                            g.chainId(), g.tierId(), g.targetAmount(), 0.0, g.sackTracking()).rawConfigLine());
+                    }
+                    cfg.materialGoals = rewritten;
+
+                    SBAdditionsConfig.save();
+                    ctx.getSource().sendFeedback(Text.literal(
+                        "[Goals] Reset all tracking data — sack cache, gain accumulators, and every "
+                        + "active goal's progress now start from 0. Open your sacks again to rebuild live tracking."));
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("open")
+                .executes(ctx -> {
+                    net.minecraft.client.MinecraftClient.getInstance().setScreen(new MaterialGoalScreen());
                     return 1;
                 }));
     }
@@ -169,6 +888,11 @@ public class Commands {
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> configBranch() {
 
         return ClientCommandManager.literal("config")
+            .executes(ctx -> {
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[Config] Usage: /ssbu config <list|get <key>|set <key> <value>|export|import>  (" + CFG.size() + " keys)"));
+                return 1;
+            })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
                     ctx.getSource().sendFeedback(Text.literal("[Config] All settings:"));
@@ -217,14 +941,140 @@ public class Commands {
                             SBAdditionsConfig.save();
                             ctx.getSource().sendFeedback(Text.literal("[Config] " + key + " = " + ce.getter().get()));
                             return 1;
+                        }))))
+            .then(ClientCommandManager.literal("export")
+                .executes(ctx -> {
+                    String json = SBAdditionsConfig.exportJson();
+                    net.minecraft.client.MinecraftClient.getInstance().keyboard.setClipboard(json);
+                    ctx.getSource().sendFeedback(Text.literal(
+                        "[Config] Copied your whole config to the clipboard (" + json.length() + " chars) — paste it anywhere to share it."));
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("import")
+                .executes(ctx -> {
+                    String json = net.minecraft.client.MinecraftClient.getInstance().keyboard.getClipboard();
+                    if (json == null || json.isBlank()) {
+                        ctx.getSource().sendFeedback(Text.literal("[Config] Clipboard is empty — copy a shared config first."));
+                        return 0;
+                    }
+                    String err = SBAdditionsConfig.importJson(json);
+                    if (err != null) {
+                        ctx.getSource().sendFeedback(Text.literal("[Config] Import failed: " + err));
+                        return 0;
+                    }
+                    ctx.getSource().sendFeedback(Text.literal("[Config] Imported config from clipboard. Reopen any open menu to see the new values."));
+                    return 1;
+                }));
+    }
+
+    /**
+     * A "config" subcommand scoped to one feature's settings, so e.g. /ssbu toolswap config set stall_ticks 40
+     * works with short keys instead of the global /ssbu config set toolswap.stall_ticks 40. Keys are just the
+     * matching CFG entries with the "prefix." stripped — same underlying getters/setters, so either
+     * form stays in sync with the other and with ModMenu.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> scopedConfigBranch(
+            String featureName, String prefix) {
+
+        String dotPrefix = prefix + ".";
+        var scoped = new LinkedHashMap<String, CE>();
+        CFG.forEach((k, ce) -> { if (k.startsWith(dotPrefix)) scoped.put(k.substring(dotPrefix.length()), ce); });
+
+        return ClientCommandManager.literal("config")
+            .executes(ctx -> {
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[" + featureName + "] Usage: /ssbu " + featureName + " config <list|get <key>|set <key> <value>>  ("
+                        + scoped.size() + " keys)"));
+                return 1;
+            })
+            .then(ClientCommandManager.literal("list")
+                .executes(ctx -> {
+                    ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] Settings:"));
+                    scoped.forEach((k, ce) ->
+                        ctx.getSource().sendFeedback(Text.literal("  " + k + " = " + ce.getter().get())));
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("get")
+                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String p = builder.getRemaining().toLowerCase();
+                        scoped.keySet().stream().filter(k -> k.startsWith(p)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .executes(ctx -> {
+                        String key = StringArgumentType.getString(ctx, "key");
+                        CE ce = scoped.get(key);
+                        if (ce == null) {
+                            ctx.getSource().sendFeedback(Text.literal(
+                                "[" + featureName + "] Unknown key: " + key + "  (use /ssbu " + featureName + " config list)"));
+                            return 0;
+                        }
+                        ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
+                        return 1;
+                    })))
+            .then(ClientCommandManager.literal("set")
+                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String p = builder.getRemaining().toLowerCase();
+                        scoped.keySet().stream().filter(k -> k.startsWith(p)).forEach(builder::suggest);
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("value", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String key = StringArgumentType.getString(ctx, "key");
+                            String val = StringArgumentType.getString(ctx, "value");
+                            CE ce = scoped.get(key);
+                            if (ce == null) {
+                                ctx.getSource().sendFeedback(Text.literal(
+                                    "[" + featureName + "] Unknown key: " + key + "  (use /ssbu " + featureName + " config list)"));
+                                return 0;
+                            }
+                            String err = ce.setter().apply(val);
+                            if (err != null) {
+                                ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] Error: " + err));
+                                return 0;
+                            }
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
+                            return 1;
                         }))));
+    }
+
+    /** A feature that only has scalar settings (no pattern/rule list) still gets its own top-level
+     *  branch, e.g. /ssbu wind config set enabled true, instead of only being reachable via the
+     *  global /ssbu config or ModMenu. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> configOnlyBranch(String name) {
+        return ClientCommandManager.literal(name)
+            .executes(ctx -> {
+                openModMenu(CATEGORY_FOR_COMMAND.get(name));
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[" + name + "] Usage: /ssbu " + name + " config <list|get <key>|set <key> <value>>"));
+                return 1;
+            })
+            .then(scopedConfigBranch(name, name));
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
             String name, java.util.function.Supplier<List<String>> listGetter, String label) {
+        return blockListBranch(name, listGetter, label, null);
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
+            String name, java.util.function.Supplier<List<String>> listGetter, String label, String formatHint) {
 
         return ClientCommandManager.literal(name)
+            .executes(ctx -> {
+                openModMenu(CATEGORY_FOR_COMMAND.get(name));
+                ctx.getSource().sendFeedback(Text.literal("[" + label + "] Usage: /ssbu " + name
+                    + " <list|add <pattern>|remove <pattern>|set <patterns>|clear>  ("
+                    + listGetter.get().size() + " entries currently)"));
+                if (formatHint != null) ctx.getSource().sendFeedback(Text.literal("  Format: " + formatHint));
+                return 1;
+            })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
                     List<String> list = listGetter.get();

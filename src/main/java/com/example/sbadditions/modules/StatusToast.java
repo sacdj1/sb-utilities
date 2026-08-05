@@ -1,0 +1,51 @@
+package com.example.sbadditions.modules;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
+
+/**
+ * Lightweight on-screen alert for brief status messages that would otherwise use the vanilla
+ * action bar — Hypixel SkyBlock's own stat HUD (health/defense/etc.) already occupies that slot
+ * and continuously overwrites it, so anything sent there via {@code player.sendMessage(text,
+ * true)} is invisible in practice. Renders as a short-lived banner near the top of the screen
+ * instead, entirely independent of the action bar.
+ */
+public class StatusToast {
+
+    private static String message = null;
+    private static int color = 0xFFFFFFFF;
+    private static int ticksRemaining = 0;
+
+    @SuppressWarnings("deprecation")
+    public static void init() {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (ticksRemaining > 0) ticksRemaining--;
+        });
+        HudRenderCallback.EVENT.register(StatusToast::render);
+    }
+
+    /** Shows a short-lived on-screen message near the top of the screen for ~3 seconds. */
+    public static void show(String text, int argbColor) {
+        message = text;
+        color = argbColor;
+        ticksRemaining = 60;
+    }
+
+    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+        if (message == null || ticksRemaining <= 0) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.currentScreen != null) return;
+
+        var tr = mc.textRenderer;
+        int padX = 6, padY = 4;
+        int boxW = tr.getWidth(message) + padX * 2;
+        int x = mc.getWindow().getScaledWidth() / 2 - boxW / 2;
+        int y = 30;
+
+        ctx.fill(x, y, x + boxW, y + tr.fontHeight + padY * 2, 0x90000000);
+        ctx.drawText(tr, message, x + padX, y + padY, color, true);
+    }
+}

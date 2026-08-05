@@ -44,7 +44,7 @@ public class TpsHud {
         }
         if (mc.getNetworkHandler() instanceof ClientPlayNetworkHandlerAccessor acc) {
             pingTick++;
-            if (pingTick >= 40) {
+            if (pingTick >= SBAdditionsConfig.INSTANCE.hudPingIntervalTicks) {
                 pingTick = 0;
                 acc.getPingMeasurer().ping();
             }
@@ -78,7 +78,7 @@ public class TpsHud {
         int boxW   = innerW + padX * 2;
         int boxH   = lineH * lines + padY * 2 + (lines - 1) * 2;
 
-        if (!cfg.hudLocked && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.currentScreen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
@@ -109,7 +109,7 @@ public class TpsHud {
 
         ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
 
-        if (!cfg.hudLocked && cfg.hudBorderEnabled && mc.currentScreen == null) {
+        if (cfg.hudEditMode && cfg.hudBorderEnabled && mc.currentScreen == null) {
             int rgb    = cfg.hudBorderColor & 0xFFFFFF;
             int border = dragging ? (0xFF000000 | rgb) : (0x80000000 | rgb);
             ctx.fill(x,          y,          x + boxW,     y + 1,        border);
