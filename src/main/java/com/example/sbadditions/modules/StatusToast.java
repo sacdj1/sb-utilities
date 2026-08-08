@@ -1,5 +1,6 @@
 package com.example.sbadditions.modules;
 
+import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -27,11 +28,12 @@ public class StatusToast {
         HudRenderCallback.EVENT.register(StatusToast::render);
     }
 
-    /** Shows a short-lived on-screen message near the top of the screen for ~3 seconds. */
+    /** Shows a short-lived on-screen message near the top of the screen for
+     *  {@code SBAdditionsConfig.statusToastSeconds} (default ~3 seconds). */
     public static void show(String text, int argbColor) {
         message = text;
         color = argbColor;
-        ticksRemaining = 60;
+        ticksRemaining = (int) Math.round(Math.max(0.05, SBAdditionsConfig.INSTANCE.statusToastSeconds) * 20);
     }
 
     private static void render(DrawContext ctx, RenderTickCounter tickCounter) {

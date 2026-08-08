@@ -3,6 +3,7 @@ package com.example.sbadditions;
 import com.example.sbadditions.modules.MaterialChains;
 import com.example.sbadditions.modules.MaterialGoalScreen;
 import com.example.sbadditions.modules.MaterialGoalTracker;
+import com.example.sbadditions.modules.StatGoalTracker;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -66,8 +67,9 @@ public class Commands {
         java.util.Map.entry("toolswapweapon", "Weapon Swap"),
         java.util.Map.entry("material", "Material Goals"),
         java.util.Map.entry("deployhelper", "Deploy Helper"),
+        java.util.Map.entry("optimalmining", "Optimal Mining Helper"),
+        java.util.Map.entry("attackable", "Attackable Indicator"),
         java.util.Map.entry("mob", "Mob Hitbox"),
-        java.util.Map.entry("autodeploy", "Automation"),
         java.util.Map.entry("invisplayer", "Invisible Players")
     );
 
@@ -98,6 +100,18 @@ public class Commands {
         var m = new LinkedHashMap<String, CE>();
 
         b(m, "general.mute_weak_hit_sound", () -> SBAdditionsConfig.INSTANCE.muteWeakHitSound, v -> SBAdditionsConfig.INSTANCE.muteWeakHitSound = v);
+        d(m, "general.status_toast_seconds", () -> SBAdditionsConfig.INSTANCE.statusToastSeconds, v -> SBAdditionsConfig.INSTANCE.statusToastSeconds = Math.max(0.1, Math.min(30.0, v)));
+        b(m, "general.scrollable_tooltips", () -> SBAdditionsConfig.INSTANCE.scrollableTooltipsEnabled, v -> SBAdditionsConfig.INSTANCE.scrollableTooltipsEnabled = v);
+        b(m, "general.scrollable_tooltips_remove_lines", () -> SBAdditionsConfig.INSTANCE.scrollableTooltipsRemoveLines, v -> SBAdditionsConfig.INSTANCE.scrollableTooltipsRemoveLines = v);
+
+        // Attackable Indicator
+        b(m, "attackable.enabled",   () -> SBAdditionsConfig.INSTANCE.attackableIndicatorEnabled,  v -> SBAdditionsConfig.INSTANCE.attackableIndicatorEnabled = v);
+        i(m, "attackable.size",      () -> SBAdditionsConfig.INSTANCE.attackableIndicatorSize,      v -> SBAdditionsConfig.INSTANCE.attackableIndicatorSize = v);
+        i(m, "attackable.offset_y",  () -> SBAdditionsConfig.INSTANCE.attackableIndicatorOffsetY,   v -> SBAdditionsConfig.INSTANCE.attackableIndicatorOffsetY = v);
+        i(m, "attackable.color_r",   () -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorR,    v -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorR = Math.max(0, Math.min(255, v)));
+        i(m, "attackable.color_g",   () -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorG,    v -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorG = Math.max(0, Math.min(255, v)));
+        i(m, "attackable.color_b",   () -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorB,    v -> SBAdditionsConfig.INSTANCE.attackableIndicatorColorB = Math.max(0, Math.min(255, v)));
+        i(m, "attackable.alpha",     () -> SBAdditionsConfig.INSTANCE.attackableIndicatorAlpha,     v -> SBAdditionsConfig.INSTANCE.attackableIndicatorAlpha = Math.max(0, Math.min(255, v)));
 
         // Wind HUD
         b(m, "wind.enabled",               () -> SBAdditionsConfig.INSTANCE.windEnabled,              v -> SBAdditionsConfig.INSTANCE.windEnabled = v);
@@ -156,26 +170,37 @@ public class Commands {
         b(m, "goal.hud",                   () -> SBAdditionsConfig.INSTANCE.materialGoalsHudEnabled,   v -> SBAdditionsConfig.INSTANCE.materialGoalsHudEnabled = v);
         d(m, "goal.hud_scale",             () -> (double) SBAdditionsConfig.INSTANCE.materialGoalsHudScale, v -> SBAdditionsConfig.INSTANCE.materialGoalsHudScale = (float) Math.max(0.25, Math.min(4.0, v)));
 
-        // Auto Deploy
-        b(m, "autodeploy.enabled",         () -> SBAdditionsConfig.INSTANCE.autoDeployEnabled,         v -> SBAdditionsConfig.INSTANCE.autoDeployEnabled = v);
-        b(m, "autodeploy.hud",             () -> SBAdditionsConfig.INSTANCE.autoDeployHudEnabled,      v -> SBAdditionsConfig.INSTANCE.autoDeployHudEnabled = v);
-        b(m, "autodeploy.world_detection", () -> SBAdditionsConfig.INSTANCE.autoDeployWorldDetection,  v -> SBAdditionsConfig.INSTANCE.autoDeployWorldDetection = v);
-        d(m, "autodeploy.world_range",     () -> SBAdditionsConfig.INSTANCE.autoDeployWorldRange,      v -> SBAdditionsConfig.INSTANCE.autoDeployWorldRange = v);
-        b(m, "autodeploy.reset_on_toggle", () -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnToggle,        v -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnToggle = v);
-        b(m, "autodeploy.reset_on_server_swap", () -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnIslandChange, v -> SBAdditionsConfig.INSTANCE.autoDeployResetTimerOnIslandChange = v);
-        b(m, "autodeploy.fire_on_server_swap",  () -> SBAdditionsConfig.INSTANCE.autoDeployFireOnIslandChange,       v -> SBAdditionsConfig.INSTANCE.autoDeployFireOnIslandChange = v);
-        i(m, "autodeploy.server_swap_delay",    () -> SBAdditionsConfig.INSTANCE.autoDeployServerSwapDelayTicks,     v -> SBAdditionsConfig.INSTANCE.autoDeployServerSwapDelayTicks = Math.max(0, v));
-        i(m, "autodeploy.swap_delay",      () -> SBAdditionsConfig.INSTANCE.autoDeploySwapDelayTicks,           v -> SBAdditionsConfig.INSTANCE.autoDeploySwapDelayTicks = Math.max(0, v));
-        i(m, "autodeploy.swap_back_delay", () -> SBAdditionsConfig.INSTANCE.autoDeploySwapBackDelayTicks,       v -> SBAdditionsConfig.INSTANCE.autoDeploySwapBackDelayTicks = Math.max(0, v));
-
         // Block Highlight
         b(m, "blockhighlight.enabled",       () -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled,      v -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled = v);
         i(m, "blockhighlight.scan_radius",   () -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius,   v -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius = v);
+        b(m, "blockhighlight.unlimited_scan_radius", () -> SBAdditionsConfig.INSTANCE.blockHighlightUnlimitedScanRadius, v -> SBAdditionsConfig.INSTANCE.blockHighlightUnlimitedScanRadius = v);
+        b(m, "blockhighlight.respect_block_shape", () -> SBAdditionsConfig.INSTANCE.blockHighlightRespectBlockShape, v -> SBAdditionsConfig.INSTANCE.blockHighlightRespectBlockShape = v);
         i(m, "blockhighlight.scan_interval", () -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval, v -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval = Math.max(1, v));
         i(m, "blockhighlight.color_r",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorR,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorR = v);
         i(m, "blockhighlight.color_g",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorG,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorG = v);
         i(m, "blockhighlight.color_b",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorB,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorB = v);
         i(m, "blockhighlight.alpha",         () -> SBAdditionsConfig.INSTANCE.blockHighlightAlpha,        v -> SBAdditionsConfig.INSTANCE.blockHighlightAlpha = v);
+        b(m, "blockhighlight.remove_mined",  () -> SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks, v -> SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks = v);
+        b(m, "blockhighlight.tint_mode",     () -> SBAdditionsConfig.INSTANCE.blockHighlightTintMode,          v -> SBAdditionsConfig.INSTANCE.blockHighlightTintMode = v);
+        b(m, "blockhighlight.mesh_mode",     () -> SBAdditionsConfig.INSTANCE.blockHighlightMeshMode,          v -> SBAdditionsConfig.INSTANCE.blockHighlightMeshMode = v);
+        b(m, "blockhighlight.view_cone_filter", () -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeFilter, v -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeFilter = v);
+        d(m, "blockhighlight.view_cone_margin", () -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeMarginDegrees, v -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeMarginDegrees = Math.max(0.0, Math.min(179.0, v)));
+        b(m, "blockhighlight.border_striped",   () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStriped,  v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStriped = v);
+        b(m, "blockhighlight.border_stripe_animated", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeAnimated, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeAnimated = v);
+        d(m, "blockhighlight.border_stripe_segment_length", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeSegmentLength, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeSegmentLength = Math.max(0.01, v));
+        d(m, "blockhighlight.border_stripe_speed", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeSpeed, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStripeSpeed = v);
+        i(m, "blockhighlight.border_color2_r", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2R, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2R = Math.max(0, Math.min(255, v)));
+        i(m, "blockhighlight.border_color2_g", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2G, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2G = Math.max(0, Math.min(255, v)));
+        i(m, "blockhighlight.border_color2_b", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2B, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2B = Math.max(0, Math.min(255, v)));
+        i(m, "blockhighlight.border_color2_alpha", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2Alpha, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColor2Alpha = Math.max(0, Math.min(255, v)));
+        b(m, "blockhighlight.color_cycle",   () -> SBAdditionsConfig.INSTANCE.blockHighlightColorCycleEnabled, v -> SBAdditionsConfig.INSTANCE.blockHighlightColorCycleEnabled = v);
+        d(m, "blockhighlight.color_cycle_seconds", () -> SBAdditionsConfig.INSTANCE.blockHighlightColorCycleSeconds, v -> SBAdditionsConfig.INSTANCE.blockHighlightColorCycleSeconds = Math.max(0.05, v));
+        b(m, "blockhighlight.rgb_mode",         () -> SBAdditionsConfig.INSTANCE.blockHighlightRgbMode,         v -> SBAdditionsConfig.INSTANCE.blockHighlightRgbMode = v);
+        d(m, "blockhighlight.rgb_speed",        () -> SBAdditionsConfig.INSTANCE.blockHighlightRgbSpeed,        v -> SBAdditionsConfig.INSTANCE.blockHighlightRgbSpeed = v);
+        b(m, "blockhighlight.border_rgb_mode",  () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderRgbMode,   v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderRgbMode = v);
+        d(m, "blockhighlight.border_rgb_speed", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderRgbSpeed,  v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderRgbSpeed = v);
+        b(m, "blockhighlight.border_color_cycle",         () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColorCycleEnabled, v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColorCycleEnabled = v);
+        d(m, "blockhighlight.border_color_cycle_seconds", () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColorCycleSeconds,  v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderColorCycleSeconds = Math.max(0.05, v));
         b(m, "mob.enabled",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxEnabled,           v -> SBAdditionsConfig.INSTANCE.mobHitboxEnabled = v);
         d(m, "mob.range",                    () -> SBAdditionsConfig.INSTANCE.mobHitboxRange,             v -> SBAdditionsConfig.INSTANCE.mobHitboxRange = Math.max(1.0, v));
         i(m, "mob.color_r",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxColorR,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorR = v);
@@ -183,6 +208,8 @@ public class Commands {
         i(m, "mob.color_b",                  () -> SBAdditionsConfig.INSTANCE.mobHitboxColorB,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorB = v);
         i(m, "mob.alpha",                    () -> SBAdditionsConfig.INSTANCE.mobHitboxColorA,            v -> SBAdditionsConfig.INSTANCE.mobHitboxColorA = v);
         d(m, "mob.line_width",               () -> (double) SBAdditionsConfig.INSTANCE.mobHitboxLineWidth, v -> SBAdditionsConfig.INSTANCE.mobHitboxLineWidth = (float) Math.max(0.5, v));
+        b(m, "mob.fill",                     () -> SBAdditionsConfig.INSTANCE.mobHitboxFillEnabled,       v -> SBAdditionsConfig.INSTANCE.mobHitboxFillEnabled = v);
+        i(m, "mob.fill_alpha",               () -> SBAdditionsConfig.INSTANCE.mobHitboxFillAlpha,         v -> SBAdditionsConfig.INSTANCE.mobHitboxFillAlpha = Math.max(0, Math.min(255, v)));
         b(m, "mob.exact_match",              () -> SBAdditionsConfig.INSTANCE.mobHitboxExactMatch,        v -> SBAdditionsConfig.INSTANCE.mobHitboxExactMatch = v);
         i(m, "mob.max_rendered",             () -> SBAdditionsConfig.INSTANCE.mobHitboxMaxRendered,       v -> SBAdditionsConfig.INSTANCE.mobHitboxMaxRendered = Math.max(0, v));
 
@@ -198,6 +225,36 @@ public class Commands {
         b(m, "deployhelper.reset_on_toggle",    () -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnToggle,    v -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnToggle = v);
         b(m, "deployhelper.reset_on_server_swap", () -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnIslandChange, v -> SBAdditionsConfig.INSTANCE.deployHelperResetTimerOnIslandChange = v);
         i(m, "deployhelper.server_swap_delay",    () -> SBAdditionsConfig.INSTANCE.deployHelperServerSwapDelayTicks,     v -> SBAdditionsConfig.INSTANCE.deployHelperServerSwapDelayTicks = Math.max(0, v));
+
+        // Optimal Mining Helper
+        b(m, "optimalmining.enabled",       () -> SBAdditionsConfig.INSTANCE.optimalMiningEnabled,       v -> SBAdditionsConfig.INSTANCE.optimalMiningEnabled = v);
+        d(m, "optimalmining.range",         () -> SBAdditionsConfig.INSTANCE.optimalMiningRange,         v -> SBAdditionsConfig.INSTANCE.optimalMiningRange = Math.max(1.0, v));
+        d(m, "optimalmining.fov",           () -> SBAdditionsConfig.INSTANCE.optimalMiningFov,           v -> SBAdditionsConfig.INSTANCE.optimalMiningFov = Math.max(1.0, Math.min(180.0, v)));
+        b(m, "optimalmining.target_all",    () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetAll,     v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetAll = v);
+        b(m, "optimalmining.target_diamond",        () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetDiamond,        v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetDiamond = v);
+        b(m, "optimalmining.target_emerald",        () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetEmerald,        v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetEmerald = v);
+        b(m, "optimalmining.target_gold",           () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetGold,           v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetGold = v);
+        b(m, "optimalmining.target_iron",           () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetIron,           v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetIron = v);
+        b(m, "optimalmining.target_coal",           () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetCoal,           v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetCoal = v);
+        b(m, "optimalmining.target_lapis",          () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetLapis,          v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetLapis = v);
+        b(m, "optimalmining.target_redstone",       () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetRedstone,       v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetRedstone = v);
+        b(m, "optimalmining.target_ancient_debris", () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetAncientDebris,  v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetAncientDebris = v);
+        b(m, "optimalmining.target_obsidian",       () -> SBAdditionsConfig.INSTANCE.optimalMiningTargetObsidian,       v -> SBAdditionsConfig.INSTANCE.optimalMiningTargetObsidian = v);
+        i(m, "optimalmining.priority_diamond",        () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityDiamond,        v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityDiamond = v);
+        i(m, "optimalmining.priority_emerald",        () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityEmerald,        v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityEmerald = v);
+        i(m, "optimalmining.priority_gold",           () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityGold,           v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityGold = v);
+        i(m, "optimalmining.priority_iron",           () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityIron,           v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityIron = v);
+        i(m, "optimalmining.priority_coal",           () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityCoal,           v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityCoal = v);
+        i(m, "optimalmining.priority_lapis",          () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityLapis,          v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityLapis = v);
+        i(m, "optimalmining.priority_redstone",       () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityRedstone,       v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityRedstone = v);
+        i(m, "optimalmining.priority_ancient_debris", () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityAncientDebris,  v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityAncientDebris = v);
+        i(m, "optimalmining.priority_obsidian",       () -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityObsidian,       v -> SBAdditionsConfig.INSTANCE.optimalMiningPriorityObsidian = v);
+        i(m, "optimalmining.color_r", () -> SBAdditionsConfig.INSTANCE.optimalMiningColorR, v -> SBAdditionsConfig.INSTANCE.optimalMiningColorR = Math.max(0, Math.min(255, v)));
+        i(m, "optimalmining.color_g", () -> SBAdditionsConfig.INSTANCE.optimalMiningColorG, v -> SBAdditionsConfig.INSTANCE.optimalMiningColorG = Math.max(0, Math.min(255, v)));
+        i(m, "optimalmining.color_b", () -> SBAdditionsConfig.INSTANCE.optimalMiningColorB, v -> SBAdditionsConfig.INSTANCE.optimalMiningColorB = Math.max(0, Math.min(255, v)));
+        i(m, "optimalmining.alpha",   () -> SBAdditionsConfig.INSTANCE.optimalMiningAlpha,  v -> SBAdditionsConfig.INSTANCE.optimalMiningAlpha = Math.max(0, Math.min(255, v)));
+        d(m, "optimalmining.marker_size",  () -> SBAdditionsConfig.INSTANCE.optimalMiningMarkerSize, v -> SBAdditionsConfig.INSTANCE.optimalMiningMarkerSize = Math.max(0.05, Math.min(0.5, v)));
+        d(m, "optimalmining.line_width",   () -> (double) SBAdditionsConfig.INSTANCE.optimalMiningLineWidth, v -> SBAdditionsConfig.INSTANCE.optimalMiningLineWidth = (float) Math.max(0.5, v));
 
         // Tool Swap — Pickobulus
         b(m, "toolswap.pickobulus_override", () -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusOverride, v -> SBAdditionsConfig.INSTANCE.toolSwapPickobulusOverride = v);
@@ -347,21 +404,21 @@ public class Commands {
                         .then(scopedConfigBranch("toolswap", "toolswap")))
                     .then(blockListBranch("toolswapweapon", () -> SBAdditionsConfig.INSTANCE.toolSwapWeaponRules, "Tool Swap weapon rules",
                         "entityPattern weaponPattern — swap to weaponPattern when looking at entityPattern"))
-                    .then(blockListBranch("autodeploy",     () -> SBAdditionsConfig.INSTANCE.autoDeployRules,     "Auto Deploy rules",
-                        "itemPattern durationSeconds [bufferSeconds] [place] — re-use itemPattern before its effect expires")
-                        .then(scopedConfigBranch("autodeploy", "autodeploy")))
                     .then(blockListBranch("deployhelper",   () -> SBAdditionsConfig.INSTANCE.deployHelperRules,   "Deploy Helper rules",
                         "itemPattern durationSeconds [bufferSeconds] — reminds you (sound + HUD) to re-use itemPattern before its effect expires")
                         .then(scopedConfigBranch("deployhelper", "deployhelper")))
+                    .then(blockListBranch("optimalmining",  () -> SBAdditionsConfig.INSTANCE.optimalMiningBlocks, "Optimal Mining Helper block list",
+                        "blockPattern [priority] — registry ID or display name substring; optional trailing priority number prefers this pattern over lower/no-priority matches")
+                        .then(scopedConfigBranch("optimalmining", "optimalmining")))
                     .then(blockListBranch("material",       () -> SBAdditionsConfig.INSTANCE.materialChains,      "Material conversion chains",
                         "chainId tier0id:pattern:1 tier1id:pattern:ratioFromPrevTier ... — see /ssbu goal for how these are used"))
                     .then(blockListBranch("group",          () -> SBAdditionsConfig.INSTANCE.blockGroups,         "Block groups",
                         "name weight pattern1|pattern2|... — a named alias other block patterns can reference by name"))
                     .then(blockListBranch("blockhighlight", () -> SBAdditionsConfig.INSTANCE.blockHighlightBlocks, "Block Highlight block list",
-                        "blockPattern — registry ID, display name, or a Block Groups name")
+                        "blockPattern [color] [outlineColor] — registry ID, display name, or a Block Groups name; optional trailing color (name or hex) overrides the global Color, and a SECOND trailing color additionally overrides the global Border Color, for that pattern")
                         .then(scopedConfigBranch("blockhighlight", "blockhighlight")))
                     .then(blockListBranch("mob",             () -> SBAdditionsConfig.INSTANCE.mobHitboxPatterns,   "Mob Hitbox patterns (any entity type)",
-                        "entityPattern — type name, display name, or custom name substring")
+                        "entityPattern [color] — type name, display name, or custom name substring; optional trailing color (name or hex) overrides the global Color/Alpha for that pattern")
                         .then(scopedConfigBranch("mob", "mob")))
                     .then(blockListBranch("stallblock",     () -> SBAdditionsConfig.INSTANCE.miningStallBlockOverrides, "Mining Stall per-block tick overrides",
                         "blockPattern ticks — overrides the global Stall Detect Ticks for blocks matching blockPattern"))
@@ -369,6 +426,7 @@ public class Commands {
                         "blockPattern — never watched by stall detection at all, regardless of threshold (e.g. torch, for the "
                         + "Crystal Hollows Puzzler puzzle)"))
                     .then(goalBranch().then(scopedConfigBranch("goal", "goal")))
+                    .then(statGoalBranch())
                     .then(blockListBranch("teleportguarddisable", () -> SBAdditionsConfig.INSTANCE.teleportGuardForceDisableKeys, "Teleport Guard Force-Disable",
                         "featureKey — e.g. toolswap.enabled; forced off for a few seconds whenever the server forcibly "
                         + "repositions/reorients you (ordinary teleport or a staff camera test — no way to tell them "
@@ -407,9 +465,20 @@ public class Commands {
                     .then(configOnlyBranch("invisplayer"))
                     .then(configOnlyBranch("creeperwarning"))
                     .then(configOnlyBranch("angrymob"))
+                    .then(configOnlyBranch("attackable"))
                     .then(profileBranch())
                     .then(configBranch())
                     .then(debugBranch())
+                    .then(ClientCommandManager.literal("devmode")
+                        .executes(ctx -> {
+                            SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+                            cfg.devModeEnabled = !cfg.devModeEnabled;
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal(
+                                "[SSBU] Dev mode " + (cfg.devModeEnabled ? "ON" : "OFF")
+                                + (cfg.devModeEnabled ? " — /ssbu debug is now available." : " — /ssbu debug is hidden again.")));
+                            return 1;
+                        }))
             )
         );
     }
@@ -429,7 +498,6 @@ public class Commands {
                 src.sendFeedback(Text.literal("  nointeractrule  per-tool No Interact exceptions (block tool)"));
                 src.sendFeedback(Text.literal("  toolswap        block→tool swap rules (block tool [area])"));
                 src.sendFeedback(Text.literal("  toolswapweapon  entity→weapon swap rules (entity weapon)"));
-                src.sendFeedback(Text.literal("  autodeploy      item re-use rules (item duration [buffer] [place])"));
                 src.sendFeedback(Text.literal("  material        material conversion chains (used by Goals)"));
                 src.sendFeedback(Text.literal("  stallblock      Mining Stall per-block tick overrides (blockPattern ticks)"));
                 src.sendFeedback(Text.literal("  stallignore     blocks never watched by stall detection at all (e.g. torch)"));
@@ -583,6 +651,9 @@ public class Commands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> debugBranch() {
         return ClientCommandManager.literal("debug")
+            // Hidden (no tab-complete, no execution) unless /ssbu devmode is on — these are
+            // internal troubleshooting tools, not something that needs to clutter normal usage.
+            .requires(source -> SBAdditionsConfig.INSTANCE.devModeEnabled)
             .then(ClientCommandManager.literal("sb")
                 .executes(ctx -> {
                     net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
@@ -610,7 +681,52 @@ public class Commands {
                     }
                     LOGGER.info("[Debug] ==== end dump ====");
                     return 1;
+                }))
+            // Grabs exactly what a Mob Hitbox / Mob ESP pattern would need to match whatever's
+            // under the crosshair right now — type id/name, display name, custom name, and the
+            // same "nearby entity's custom name" fallback those features already use (SkyBlock
+            // mobs often carry their visible name on a separate invisible ArmorStand rather than
+            // the mob's own name component).
+            .then(ClientCommandManager.literal("mob")
+                .executes(ctx -> {
+                    net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                    if (mc.world == null || mc.player == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No world.")); return 0; }
+                    net.minecraft.entity.Entity target = mc.targetedEntity;
+                    if (target == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] Not looking at any entity.")); return 0; }
+
+                    String typeId      = net.minecraft.registry.Registries.ENTITY_TYPE.getId(target.getType()).toString();
+                    String typeName    = target.getType().getName().getString();
+                    String displayName = target.getDisplayName().getString();
+                    net.minecraft.text.Text customText = target.getCustomName();
+                    String customName  = customText != null ? customText.getString() : null;
+
+                    String nearbyName = null;
+                    double nearbyRangeSq = 2.5 * 2.5;
+                    for (net.minecraft.entity.Entity e : mc.world.getEntities()) {
+                        if (e == target) continue;
+                        net.minecraft.text.Text n = e.getCustomName();
+                        if (n == null || n.getString().isBlank()) continue;
+                        if (e.squaredDistanceTo(target) > nearbyRangeSq) continue;
+                        nearbyName = n.getString();
+                        break;
+                    }
+
+                    ctx.getSource().sendFeedback(Text.literal("[Debug] Entity under crosshair:"));
+                    ctx.getSource().sendFeedback(Text.literal("  type id: " + typeId));
+                    ctx.getSource().sendFeedback(Text.literal("  type name: \"" + stripCodes(typeName) + "\""));
+                    ctx.getSource().sendFeedback(Text.literal("  display name: \"" + stripCodes(displayName) + "\""));
+                    ctx.getSource().sendFeedback(Text.literal("  custom name: " + (customName != null ? "\"" + stripCodes(customName) + "\"" : "(none)")));
+                    ctx.getSource().sendFeedback(Text.literal("  nearby entity's custom name: " + (nearbyName != null ? "\"" + stripCodes(nearbyName) + "\"" : "(none)")));
+                    LOGGER.info("[Debug] mob: typeId={} typeName=\"{}\" displayName=\"{}\" customName={} nearbyName={}",
+                        typeId, stripCodes(typeName), stripCodes(displayName),
+                        customName != null ? "\"" + stripCodes(customName) + "\"" : "(none)",
+                        nearbyName != null ? "\"" + stripCodes(nearbyName) + "\"" : "(none)");
+                    return 1;
                 }));
+    }
+
+    private static String stripCodes(String s) {
+        return s.replaceAll("§.", "");
     }
 
     /** Lists every non-ASCII character in {@code s} as 'char' (U+XXXX) — used to pin down
@@ -884,6 +1000,75 @@ public class Commands {
                 }));
     }
 
+    /** "Stat Goals" — the lighter-weight goal category for progress that isn't a material chain
+     *  (kill counts, and whatever gets added the same way later): just "statKey targetAmount", no
+     *  tier/chain/sack concept. Shown in the same MaterialGoalHud alongside Material Goals. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> statGoalBranch() {
+
+        return ClientCommandManager.literal("statgoal")
+            .executes(ctx -> {
+                ctx.getSource().sendFeedback(Text.literal(
+                    "[Stat Goals] Usage: /ssbu statgoal <list|add <statKey> <amount>|remove <index>|clear>  "
+                    + "— known stat keys: kill_<mobPattern> (e.g. kill_zombie — underscores = spaces within "
+                    + "the pattern too, so kill_zombie_villager targets \"zombie villager\"; fed by KillTracker "
+                    + "whenever a matching mob you attacked dies)"));
+                return 1;
+            })
+            .then(ClientCommandManager.literal("list")
+                .executes(ctx -> {
+                    var progress = StatGoalTracker.computeAll();
+                    if (progress.isEmpty()) {
+                        ctx.getSource().sendFeedback(Text.literal("[Stat Goals] None set. Use /ssbu statgoal add <statKey> <amount>"));
+                        return 1;
+                    }
+                    ctx.getSource().sendFeedback(Text.literal("[Stat Goals] " + progress.size() + " active:"));
+                    for (int i = 0; i < progress.size(); i++) {
+                        var p = progress.get(i);
+                        ctx.getSource().sendFeedback(Text.literal(String.format("  [%d] %s: %.0f / %.0f (%d%%)",
+                            i, p.goal().statKey(), p.current(), p.goal().targetAmount(), (int) (p.fraction() * 100))));
+                    }
+                    return 1;
+                }))
+            .then(ClientCommandManager.literal("add")
+                .then(ClientCommandManager.argument("statKey", StringArgumentType.word())
+                    .suggests((ctx, builder) -> {
+                        String prefix = builder.getRemaining().toLowerCase();
+                        if ("kill_".startsWith(prefix) || prefix.startsWith("kill_")) builder.suggest("kill_");
+                        return builder.buildFuture();
+                    })
+                    .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                        .executes(ctx -> {
+                            String statKey = StringArgumentType.getString(ctx, "statKey").toLowerCase();
+                            double amount  = DoubleArgumentType.getDouble(ctx, "amount");
+                            SBAdditionsConfig.INSTANCE.statGoals.add(statKey + " " + amount);
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Added: " + statKey + " x" + amount));
+                            return 1;
+                        }))))
+            .then(ClientCommandManager.literal("remove")
+                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+                    .executes(ctx -> {
+                        int index = IntegerArgumentType.getInteger(ctx, "index");
+                        List<String> goals = SBAdditionsConfig.INSTANCE.statGoals;
+                        if (index < 0 || index >= goals.size()) {
+                            ctx.getSource().sendFeedback(Text.literal("[Stat Goals] No goal at index " + index));
+                            return 0;
+                        }
+                        String removed = goals.remove(index);
+                        SBAdditionsConfig.save();
+                        ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Removed: " + removed));
+                        return 1;
+                    })))
+            .then(ClientCommandManager.literal("clear")
+                .executes(ctx -> {
+                    SBAdditionsConfig.INSTANCE.statGoals.clear();
+                    SBAdditionsConfig.save();
+                    ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Cleared all stat goals."));
+                    return 1;
+                }));
+    }
+
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> configBranch() {
 
@@ -1088,6 +1273,11 @@ public class Commands {
                     return 1;
                 }))
             .then(ClientCommandManager.literal("add")
+                // Bare "add <pattern...>" — takes the whole typed line as one raw entry, same as
+                // before. Already works for "pattern color" and "pattern color outlineColor" too
+                // (buildPatterns parses any list entry the same way regardless of how it was added),
+                // the two explicit modes below just validate the color token(s) up front and build
+                // the line for you instead of needing to type the exact syntax by hand.
                 .then(ClientCommandManager.argument("pattern", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String pattern = StringArgumentType.getString(ctx, "pattern").trim();
@@ -1100,7 +1290,60 @@ public class Commands {
                         SBAdditionsConfig.save();
                         ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + pattern));
                         return 1;
-                    })))
+                    }))
+                // "add color mithril gold" — same as bare "add", spelled out explicitly so it reads
+                // clearly alongside "add outlined" below, and validates that the color token
+                // actually parses as a color before adding anything.
+                .then(ClientCommandManager.literal("color")
+                    .then(ClientCommandManager.argument("pattern", StringArgumentType.string())
+                        .then(ClientCommandManager.argument("color", StringArgumentType.string())
+                            .executes(ctx -> {
+                                String pattern = StringArgumentType.getString(ctx, "pattern").trim();
+                                String colorTok = StringArgumentType.getString(ctx, "color").trim();
+                                if (com.example.sbadditions.EspColor.parseColorTokenARGB(colorTok, 255) == null) {
+                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + colorTok + "\" isn't a valid color (name or hex)."));
+                                    return 0;
+                                }
+                                String entry = pattern + " " + colorTok;
+                                List<String> list = listGetter.get();
+                                if (list.contains(entry)) {
+                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] Already contains: " + entry));
+                                    return 0;
+                                }
+                                list.add(entry);
+                                SBAdditionsConfig.save();
+                                ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + entry));
+                                return 1;
+                            }))))
+                // "add outlined mithril gold black" — pattern + fill color + outline color, one
+                // entry at a time (see "set outlined" above for the bulk version).
+                .then(ClientCommandManager.literal("outlined")
+                    .then(ClientCommandManager.argument("pattern", StringArgumentType.string())
+                        .then(ClientCommandManager.argument("fillColor", StringArgumentType.string())
+                            .then(ClientCommandManager.argument("outlineColor", StringArgumentType.string())
+                                .executes(ctx -> {
+                                    String pattern = StringArgumentType.getString(ctx, "pattern").trim();
+                                    String fillTok = StringArgumentType.getString(ctx, "fillColor").trim();
+                                    String outlineTok = StringArgumentType.getString(ctx, "outlineColor").trim();
+                                    if (com.example.sbadditions.EspColor.parseColorTokenARGB(fillTok, 255) == null) {
+                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + fillTok + "\" isn't a valid color (name or hex)."));
+                                        return 0;
+                                    }
+                                    if (com.example.sbadditions.EspColor.parseColorTokenARGB(outlineTok, 255) == null) {
+                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + outlineTok + "\" isn't a valid color (name or hex)."));
+                                        return 0;
+                                    }
+                                    String entry = pattern + " " + fillTok + " " + outlineTok;
+                                    List<String> list = listGetter.get();
+                                    if (list.contains(entry)) {
+                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Already contains: " + entry));
+                                        return 0;
+                                    }
+                                    list.add(entry);
+                                    SBAdditionsConfig.save();
+                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + entry));
+                                    return 1;
+                                }))))))
             .then(ClientCommandManager.literal("remove")
                 .then(ClientCommandManager.argument("pattern", StringArgumentType.greedyString())
                     .executes(ctx -> {
@@ -1115,6 +1358,9 @@ public class Commands {
                         return 0;
                     })))
             .then(ClientCommandManager.literal("set")
+                // Bare "set <patterns>" — plain whitespace-split list, no colors. Kept as the
+                // catch-all fallback alongside the two explicit modes below, which only kick in
+                // when the very next word is literally "list" or "color".
                 .then(ClientCommandManager.argument("patterns", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
@@ -1124,7 +1370,81 @@ public class Commands {
                         SBAdditionsConfig.save();
                         ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
                         return 1;
-                    })))
+                    }))
+                // "set list a b c" — same plain-token replace as bare "set", spelled out explicitly
+                // so it reads clearly alongside "set color" below.
+                .then(ClientCommandManager.literal("list")
+                    .then(ClientCommandManager.argument("patterns", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
+                            List<String> list = listGetter.get();
+                            list.clear();
+                            for (String t : tokens) if (!t.isBlank()) list.add(t);
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            return 1;
+                        })))
+                // "set color mithril gold prismarine 00ffff" — alternating pattern/color pairs,
+                // replacing the whole list with entries in the same "pattern color" format `add`
+                // already accepts on a single line — a bulk version of that.
+                .then(ClientCommandManager.literal("color")
+                    .then(ClientCommandManager.argument("pairs", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String[] tokens = StringArgumentType.getString(ctx, "pairs").trim().split("\\s+");
+                            List<String> list = listGetter.get();
+                            list.clear();
+                            int i = 0;
+                            while (i < tokens.length) {
+                                String pattern = tokens[i];
+                                if (pattern.isBlank()) { i++; continue; }
+                                if (i + 1 < tokens.length && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 1], 255) != null) {
+                                    list.add(pattern + " " + tokens[i + 1]);
+                                    i += 2;
+                                } else {
+                                    list.add(pattern); // dangling/unrecognized color token — keep the pattern, no color
+                                    i += 1;
+                                }
+                            }
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            return 1;
+                        })))
+                // "set outlined mithril gold ff00ff prismarine 00ffff 000000" — pattern/fill/outline
+                // triples, replacing the whole list with entries in the same "pattern fillColor
+                // outlineColor" format `add` already accepts on a single line (see BlockHighlight's
+                // buildPatterns) — a bulk version of that. Shared here (not written per-feature) so
+                // it's available on every list this same "set" branch already covers, the same as
+                // "list"/"color" above — most lists' own matching logic just ignores the extra
+                // trailing token(s) if that feature has no outline concept of its own.
+                .then(ClientCommandManager.literal("outlined")
+                    .then(ClientCommandManager.argument("triples", StringArgumentType.greedyString())
+                        .executes(ctx -> {
+                            String[] tokens = StringArgumentType.getString(ctx, "triples").trim().split("\\s+");
+                            List<String> list = listGetter.get();
+                            list.clear();
+                            int i = 0;
+                            while (i < tokens.length) {
+                                String pattern = tokens[i];
+                                if (pattern.isBlank()) { i++; continue; }
+                                boolean hasFill = i + 1 < tokens.length
+                                    && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 1], 255) != null;
+                                boolean hasOutline = hasFill && i + 2 < tokens.length
+                                    && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 2], 255) != null;
+                                if (hasOutline) {
+                                    list.add(pattern + " " + tokens[i + 1] + " " + tokens[i + 2]);
+                                    i += 3;
+                                } else if (hasFill) {
+                                    list.add(pattern + " " + tokens[i + 1]);
+                                    i += 2;
+                                } else {
+                                    list.add(pattern); // dangling/unrecognized color token(s) — keep just the pattern
+                                    i += 1;
+                                }
+                            }
+                            SBAdditionsConfig.save();
+                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            return 1;
+                        }))))
             .then(ClientCommandManager.literal("clear")
                 .executes(ctx -> {
                     listGetter.get().clear();

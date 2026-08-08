@@ -1,6 +1,5 @@
 package com.example.sbadditions;
 
-import com.example.sbadditions.modules.AutoDeploy;
 import com.example.sbadditions.modules.AutoThrowExpBottles;
 import com.example.sbadditions.modules.MaterialGoalHud;
 import com.example.sbadditions.modules.MenuThrottleDetector;
@@ -50,7 +49,6 @@ public class SBAdditionsClient implements ClientModInitializer {
         ToolSwapper.init();
         SackScanner.init();
         com.example.sbadditions.modules.MaterialGainTracker.init();
-        AutoDeploy.init();
         AutoThrowExpBottles.init();
         MaterialGoalHud.init();
         MenuThrottleDetector.init();
@@ -60,6 +58,10 @@ public class SBAdditionsClient implements ClientModInitializer {
         com.example.sbadditions.modules.BlockHighlight.init();
         com.example.sbadditions.modules.MobHitbox.init();
         com.example.sbadditions.modules.DeployHelper.init();
+        com.example.sbadditions.modules.OptimalMiningHelper.init();
+        com.example.sbadditions.modules.AttackableIndicator.init();
+        com.example.sbadditions.modules.KillTracker.init();
+        com.example.sbadditions.modules.TooltipScroll.init();
 
         KeyBinding goalScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.sb-additions.goal-screen",

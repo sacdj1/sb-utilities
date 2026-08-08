@@ -67,6 +67,25 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.muteWeakHitSound = v)
                 .build());
 
+            general.addEntry(eb.startDoubleField(Text.literal("Status Toast Duration (seconds)"), cfg.statusToastSeconds)
+                .setDefaultValue(3.0)
+                .setMin(0.1).setMax(30.0)
+                .setTooltip(Text.literal("How long the brief on-screen banner (Mob Hitbox's \"N entities\nmatched\" warning, Deploy Helper's redeploy alert, Menu Throttle\nDetection, Mining Stall Detection, ...) stays up — every feature that\nuses it shares this one duration."))
+                .setSaveConsumer(v -> cfg.statusToastSeconds = Math.max(0.1, Math.min(30.0, v)))
+                .build());
+
+            general.addEntry(eb.startBooleanToggle(Text.literal("Scrollable Tooltips"), cfg.scrollableTooltipsEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Lets the mouse wheel scroll a hovered item's tooltip when it has more\nlines than fit on screen, instead of the tooltip just running off the\nedge. Off by default since it changes what scrolling does while\nhovering an item."))
+                .setSaveConsumer(v -> cfg.scrollableTooltipsEnabled = v)
+                .build());
+
+            general.addEntry(eb.startBooleanToggle(Text.literal("Scroll Tooltips By Removing Lines"), cfg.scrollableTooltipsRemoveLines)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Only matters if Scrollable Tooltips above is on. Default mode slides\nthe whole tooltip up so lines that ran off the bottom come into view —\nnothing is ever hidden. Turning this on switches to the old mode\ninstead: scrolling drops lines off the top one at a time."))
+                .setSaveConsumer(v -> cfg.scrollableTooltipsRemoveLines = v)
+                .build());
+
             // ── Block Groups ──────────────────────────────────────────────────
             ConfigCategory groups = builder.getOrCreateCategory(Text.literal("Block Groups"));
 
@@ -92,26 +111,51 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(new ArrayList<>(Arrays.asList(
                     "stained_glass", "mithril", "minecraft:prismarine",
                     "minecraft:prismarine_bricks", "minecraft:cyan_terracotta", "minecraft:gray_wool")))
-                .setTooltip(Text.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name)."))
+                .setTooltip(Text.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name). Add a trailing color (name or hex, e.g. \"mithril gold\"\nor \"mithril #FFD700\") to override the global Color just for that\npattern. An 8-digit hex (\"mithril #FFD700A0\", RRGGBBAA) also overrides\nthe global Alpha just for that pattern — a plain 6-digit/named color\nstill just uses the global Alpha. Add a SECOND trailing color\n(\"mithril gold #000000\") to additionally override the global Border\nColor for that pattern too (\"Outlined\") — bulk-editable via /ssbu\nblockhighlight set outlined pattern1 fill1 outline1 pattern2 ..."))
                 .setSaveConsumer(v -> cfg.blockHighlightBlocks = new ArrayList<>(v))
                 .build());
 
             highlight.addEntry(eb.startIntSlider(Text.literal("Scan Radius"), cfg.blockHighlightScanRadius, 4, 64)
                 .setDefaultValue(24)
-                .setTooltip(Text.literal("How far around you to scan for matching blocks."))
+                .setTooltip(Text.literal("How far around you to scan for matching blocks. Ignored while\nUnlimited Scan Radius below is on."))
                 .setSaveConsumer(v -> cfg.blockHighlightScanRadius = v)
                 .build());
 
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Unlimited Scan Radius"), cfg.blockHighlightUnlimitedScanRadius)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Uses your actual render/view distance as the scan radius instead of\nthe slider above, so nothing rendered can ever be outside the scan.\nThe scanned volume grows with the CUBE of the radius though — going\nfrom 24 to a high render distance can be roughly 100-500x more\npositions per scan, not proportional. Try it and judge for yourself;\nView Cone Filter and Mesh Mode both help, but this can still be a\ngenuine performance cliff at long render distances."))
+                .setSaveConsumer(v -> cfg.blockHighlightUnlimitedScanRadius = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Respect Block Shape"), cfg.blockHighlightRespectBlockShape)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Follows the block's own actual collision shape instead of always\ndrawing a full 1x1x1 cube — a lever, hopper, bed, etc. highlights as\nits real thin/short/angled shape instead of a full block. Normal\noverlay only (fill + border); costs one extra world lookup per\nhighlighted block per frame there. Mesh Mode's FILL already always\nfollows the real shape regardless of this toggle (it tints the\nblock's own actual quads, whatever shape those are) — this toggle\ndoesn't currently change Mesh Mode's border, which still frames the\nfull face."))
+                .setSaveConsumer(v -> cfg.blockHighlightRespectBlockShape = v)
+                .build());
+
             highlight.addEntry(eb.startIntSlider(Text.literal("Scan Interval (ticks)"), cfg.blockHighlightScanInterval, 1, 100)
-                .setDefaultValue(10)
-                .setTooltip(Text.literal("How often to rescan for matching blocks. Lower = more up to date,\nhigher = less overhead."))
+                .setDefaultValue(2)
+                .setTooltip(Text.literal("Minimum ticks between scan STARTS, not a fixed cadence — a scan that\nfinishes faster than this starts its successor immediately instead of\nwaiting out the rest of an unneeded window. Lower = more up to date,\nhigher = less overhead."))
                 .setSaveConsumer(v -> cfg.blockHighlightScanInterval = Math.max(1, v))
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("View Cone Filter"), cfg.blockHighlightViewConeFilter)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Skips scanning positions well outside where you're currently looking\n— a real scan-cost win, but OFF by default because under Mesh Mode it\nmakes the matched set itself change just from turning your camera,\nand every such change forces a real chunk mesh rebuild there. Safe to\nturn on if your Scan Radius is small enough that the extra rebuilds\naren't a problem; always safe under the normal (non-Mesh) overlay."))
+                .setSaveConsumer(v -> cfg.blockHighlightViewConeFilter = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("View Cone Margin (degrees)"), cfg.blockHighlightViewConeMarginDegrees)
+                .setDefaultValue(40.0)
+                .setMin(0.0).setMax(179.0)
+                .setTooltip(Text.literal("Only used while View Cone Filter above is on. Extra degrees added\nbeyond your actual FOV before a block counts as outside the cone —\nraise this if blocks visibly pop in right as they enter view instead\nof already being ready by the time they're on screen."))
+                .setSaveConsumer(v -> cfg.blockHighlightViewConeMarginDegrees = Math.max(0.0, Math.min(179.0, v)))
                 .build());
 
             highlight.addEntry(eb.startColorField(Text.literal("Color"),
                     (cfg.blockHighlightColorR << 16) | (cfg.blockHighlightColorG << 8) | cfg.blockHighlightColorB)
                 .setDefaultValue(0xFF6400)
-                .setTooltip(Text.literal("Overlay color."))
+                .setTooltip(Text.literal("Default overlay color, used by any pattern in Blocks that doesn't\nhave its own trailing color override."))
                 .setSaveConsumer(v -> {
                     cfg.blockHighlightColorR = (v >> 16) & 0xFF;
                     cfg.blockHighlightColorG = (v >> 8) & 0xFF;
@@ -121,8 +165,158 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             highlight.addEntry(eb.startIntSlider(Text.literal("Alpha"), cfg.blockHighlightAlpha, 0, 255)
                 .setDefaultValue(90)
-                .setTooltip(Text.literal("Overlay opacity — this fill IS the whole visual (no wireframe), so a\nbit more visible than a typical subtle-fill default."))
+                .setTooltip(Text.literal("Normal overlay: opacity of the flat fill. Mesh Mode: strength of the\ntint blended into the block's own rendered color (0 = no tint, 255 =\nfull flat color) — either way, higher means more of the highlight\ncolor and less of the original showing through."))
                 .setSaveConsumer(v -> cfg.blockHighlightAlpha = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Remove Mined Blocks"), cfg.blockHighlightRemoveMinedBlocks)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Drops a block from the highlight the instant you mine it, instead of\nwaiting up to Scan Interval ticks for the next periodic rescan."))
+                .setSaveConsumer(v -> cfg.blockHighlightRemoveMinedBlocks = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Tint Mode"), cfg.blockHighlightTintMode)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Blends the overlay onto the block's actual rendered color instead of\na flat translucent fill on top of it — reads more like a texture tint.\nStill plain WorldRenderEvents geometry either way (not baked into the\nchunk mesh), so this has no interaction with Sodium. Ignored while\nMesh Mode below is on."))
+                .setSaveConsumer(v -> cfg.blockHighlightTintMode = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Mesh Mode"), cfg.blockHighlightMeshMode)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("EXPERIMENTAL. Bakes the highlight directly into the chunk mesh\ninstead of drawing a separate overlay every frame — goes through\nSodium's own mesh build and culling like any other block face, which\nis what actually makes large scan radii feel real-time. Touches real\nterrain rendering (forces affected chunk sections to rebuild when the\nhighlighted set changes), so if anything looks wrong — missing\ngeometry, a chunk that won't update — turn this back off; the normal\noverlay above is unaffected and always available as a fallback."))
+                .setSaveConsumer(v -> cfg.blockHighlightMeshMode = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Border"), cfg.blockHighlightBorderEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Draws a thin border around each highlighted face in its own color,\ndistinct from the fill. Works in both the normal overlay and Mesh\nMode."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderEnabled = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("Border Width"), cfg.blockHighlightBorderWidth)
+                .setDefaultValue(1.0 / 16.0)
+                .setMin(0.0).setMax(0.49)
+                .setTooltip(Text.literal("Fraction of a block face's width. Default (1/16 = 0.0625) matches\n\"1 pixel\" on a 16x16 texture."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderWidth = v)
+                .build());
+
+            highlight.addEntry(eb.startColorField(Text.literal("Border Color"),
+                    (cfg.blockHighlightBorderColorR << 16) | (cfg.blockHighlightBorderColorG << 8) | cfg.blockHighlightBorderColorB)
+                .setDefaultValue(0xFFFFFF)
+                .setTooltip(Text.literal("Border color, used while Border above is on."))
+                .setSaveConsumer(v -> {
+                    cfg.blockHighlightBorderColorR = (v >> 16) & 0xFF;
+                    cfg.blockHighlightBorderColorG = (v >> 8) & 0xFF;
+                    cfg.blockHighlightBorderColorB = v & 0xFF;
+                })
+                .build());
+
+            highlight.addEntry(eb.startIntSlider(Text.literal("Border Alpha"), cfg.blockHighlightBorderAlpha, 0, 255)
+                .setDefaultValue(255)
+                .setTooltip(Text.literal("Border opacity — independent of the fill's own Alpha slider."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderAlpha = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Border Striped"), cfg.blockHighlightBorderStriped)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Caution-tape style — alternates between Border Color and Border\nColor 2 in segments along the border instead of one solid color."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderStriped = v)
+                .build());
+
+            highlight.addEntry(eb.startColorField(Text.literal("Border Color 2"),
+                    (cfg.blockHighlightBorderColor2R << 16) | (cfg.blockHighlightBorderColor2G << 8) | cfg.blockHighlightBorderColor2B)
+                .setDefaultValue(0x000000)
+                .setTooltip(Text.literal("Second stripe color, used while Border Striped above is on. Default\ncolors (white + black) plus striping reads as caution tape; set Border\nColor to yellow yourself if that's specifically the look you want."))
+                .setSaveConsumer(v -> {
+                    cfg.blockHighlightBorderColor2R = (v >> 16) & 0xFF;
+                    cfg.blockHighlightBorderColor2G = (v >> 8) & 0xFF;
+                    cfg.blockHighlightBorderColor2B = v & 0xFF;
+                })
+                .build());
+
+            highlight.addEntry(eb.startIntSlider(Text.literal("Border Color 2 Alpha"), cfg.blockHighlightBorderColor2Alpha, 0, 255)
+                .setDefaultValue(255)
+                .setTooltip(Text.literal("Opacity of Border Color 2's stripes."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderColor2Alpha = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("Border Stripe Segment Length"), cfg.blockHighlightBorderStripeSegmentLength)
+                .setDefaultValue(0.1)
+                .setMin(0.01).setMax(1.0)
+                .setTooltip(Text.literal("World-space length (in blocks) of each stripe segment. Only used\nwhile Border Striped above is on."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderStripeSegmentLength = Math.max(0.01, v))
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Border Stripe Animated"), cfg.blockHighlightBorderStripeAnimated)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Scrolls the stripe pattern over time. Normal overlay only — Mesh\nMode's border is baked once per chunk rebuild, so its stripes are\nalways static regardless of this toggle (animating them would mean\nrebuilding the chunk mesh continuously just for the scroll)."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderStripeAnimated = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("Border Stripe Speed"), cfg.blockHighlightBorderStripeSpeed)
+                .setDefaultValue(1.0)
+                .setTooltip(Text.literal("How fast the stripe pattern scrolls (blocks/sec of apparent motion).\nOnly used while Border Stripe Animated above is on."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderStripeSpeed = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Color Cycle"), cfg.blockHighlightColorCycleEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Cycles each highlighted block's color through Color Cycle Colors over\ntime instead of a fixed color — each block runs on its own offset\n(derived from its position) so they're not all synced to the same\nphase. Overrides both the global Color and any per-pattern color\noverride while on."))
+                .setSaveConsumer(v -> cfg.blockHighlightColorCycleEnabled = v)
+                .build());
+
+            highlight.addEntry(eb.startStrList(Text.literal("Color Cycle Colors"), new ArrayList<>(cfg.blockHighlightColorCycleColors))
+                .setDefaultValue(new ArrayList<>(Arrays.asList("red", "gold", "yellow", "lime", "aqua", "light_purple")))
+                .setTooltip(Text.literal("Colors (name or hex) to cycle through, in order, looping. Only used\nwhile Color Cycle is on. An 8-digit hex entry (RRGGBBAA) also cycles\nthat step's alpha along with its color; a plain 6-digit/named entry\njust uses the global Alpha for that step."))
+                .setSaveConsumer(v -> cfg.blockHighlightColorCycleColors = new ArrayList<>(v))
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("Color Cycle Seconds"), cfg.blockHighlightColorCycleSeconds)
+                .setDefaultValue(1.5)
+                .setTooltip(Text.literal("Seconds to fade from one color to the next in the cycle."))
+                .setSaveConsumer(v -> cfg.blockHighlightColorCycleSeconds = Math.max(0.05, v))
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("RGB Mode (Fill)"), cfg.blockHighlightRgbMode)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Smooth full-spectrum rainbow instead of a fixed color or Color\nCycle's list — each block runs on its own hue offset (derived from\nits position) so they're not all the same color at once. Overrides\nColor Cycle while on. Animated in the normal overlay; a static (fixed\nper block) rainbow in Mesh Mode, since that's baked once per chunk\nrebuild — animating it there would mean rebuilding continuously."))
+                .setSaveConsumer(v -> cfg.blockHighlightRgbMode = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("RGB Mode Speed (Fill)"), cfg.blockHighlightRgbSpeed)
+                .setDefaultValue(0.2)
+                .setTooltip(Text.literal("Full hue rotations per second. Normal overlay only (Mesh Mode's RGB\nMode is always static — see its own tooltip)."))
+                .setSaveConsumer(v -> cfg.blockHighlightRgbSpeed = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("RGB Mode (Border)"), cfg.blockHighlightBorderRgbMode)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Same rainbow effect as RGB Mode (Fill) above, applied to the border\ninstead — independent toggle, so you can animate one without the\nother. Overrides Border Color and Border Striped while on."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderRgbMode = v)
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("RGB Mode Speed (Border)"), cfg.blockHighlightBorderRgbSpeed)
+                .setDefaultValue(0.2)
+                .setTooltip(Text.literal("Full hue rotations per second. Normal overlay only, same as RGB Mode\nSpeed (Fill)."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderRgbSpeed = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Border Color Cycle"), cfg.blockHighlightBorderColorCycleEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Border's own Color Cycle — same idea as Color Cycle above (a\nconfigurable list, not the full rainbow RGB Mode is), just for the\nborder with its own independent list/speed. Two colors gives a\nback-and-forth pulse; more cycles through all of them in order.\nOverrides Border Color and any per-pattern outline color while on.\nAnimated in the normal overlay; a static (fixed per block) pick from\nthe list in Mesh Mode, same reasoning as RGB Mode's own Mesh Mode\nbehavior."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderColorCycleEnabled = v)
+                .build());
+
+            highlight.addEntry(eb.startStrList(Text.literal("Border Color Cycle Colors"), new ArrayList<>(cfg.blockHighlightBorderColorCycleColors))
+                .setDefaultValue(new ArrayList<>(Arrays.asList("white", "black")))
+                .setTooltip(Text.literal("Colors (name or hex) to cycle through, in order, looping. Only used\nwhile Border Color Cycle is on. An 8-digit hex entry (RRGGBBAA) also\ncycles that step's alpha along with its color; a plain 6-digit/named\nentry just uses Border Alpha for that step."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderColorCycleColors = new ArrayList<>(v))
+                .build());
+
+            highlight.addEntry(eb.startDoubleField(Text.literal("Border Color Cycle Seconds"), cfg.blockHighlightBorderColorCycleSeconds)
+                .setDefaultValue(1.5)
+                .setTooltip(Text.literal("Seconds to fade from one color to the next in the cycle."))
+                .setSaveConsumer(v -> cfg.blockHighlightBorderColorCycleSeconds = Math.max(0.05, v))
                 .build());
 
             // ── Mob Hitbox ────────────────────────────────────────────────────
@@ -136,7 +330,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             mobHitbox.addEntry(eb.startStrList(Text.literal("Patterns"), new ArrayList<>(cfg.mobHitboxPatterns))
                 .setDefaultValue(new ArrayList<>())
-                .setTooltip(Text.literal("Entity type name, display name, or custom name substring\n(underscores = spaces). Also checks any nearby (2.5 block) entity's\ncustom name as a fallback, since SkyBlock mobs often carry their\nvisible name on a separate invisible ArmorStand rather than the mob's\nown name component."))
+                .setTooltip(Text.literal("Entity type name, display name, or custom name substring\n(underscores = spaces). Also checks any nearby (2.5 block) entity's\ncustom name as a fallback, since SkyBlock mobs often carry their\nvisible name on a separate invisible ArmorStand rather than the mob's\nown name component. Add a trailing color (name or hex, e.g. \"zombie\nred\") to override the global Color/Alpha just for that pattern —\nbulk-editable via /ssbu mob set color, same syntax as Block Highlight."))
                 .setSaveConsumer(v -> cfg.mobHitboxPatterns = new ArrayList<>(v))
                 .build());
 
@@ -167,6 +361,18 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(2.0f)
                 .setTooltip(Text.literal("Thickness of the wireframe lines."))
                 .setSaveConsumer(v -> cfg.mobHitboxLineWidth = Math.max(0.5f, v))
+                .build());
+
+            mobHitbox.addEntry(eb.startBooleanToggle(Text.literal("Fill"), cfg.mobHitboxFillEnabled)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Semi-transparent fill on the hitbox's faces, alongside the wireframe\n— same Color above, its own independent (lower) Fill Alpha."))
+                .setSaveConsumer(v -> cfg.mobHitboxFillEnabled = v)
+                .build());
+
+            mobHitbox.addEntry(eb.startIntSlider(Text.literal("Fill Alpha"), cfg.mobHitboxFillAlpha, 0, 255)
+                .setDefaultValue(40)
+                .setTooltip(Text.literal("Fill opacity — independent of the wireframe's own Alpha above. Only\nused while Fill above is on."))
+                .setSaveConsumer(v -> cfg.mobHitboxFillAlpha = v)
                 .build());
 
             mobHitbox.addEntry(eb.startBooleanToggle(Text.literal("Exact Match"), cfg.mobHitboxExactMatch)
@@ -561,7 +767,6 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             teleportGuardDisableToggle.accept("Tool Swap", "toolswap.enabled");
             teleportGuardDisableToggle.accept("Weapon Swap", "toolswap.weapon_enabled");
-            teleportGuardDisableToggle.accept("Auto Deploy", "autodeploy.enabled");
 
             // ── No Break ──────────────────────────────────────────────────────
             ConfigCategory noBreak = builder.getOrCreateCategory(Text.literal("No Break"));
@@ -1023,9 +1228,9 @@ public class ModMenuApiImpl implements ModMenuApi {
             ConfigCategory deployHelper = builder.getOrCreateCategory(Text.literal("Deploy Helper"));
 
             deployHelper.addEntry(eb.startTextDescription(Text.literal(
-                "Never touches your hotbar or uses/places anything itself. It just tracks the same "
-                + "duration timer Auto Deploy does and reminds you (sound + HUD countdown) when it's "
-                + "time to redeploy an item yourself.")).build());
+                "Never touches your hotbar or uses/places anything itself. It just tracks how long "
+                + "until an item's effect runs out and reminds you (sound + HUD countdown) when it's "
+                + "time to redeploy it yourself.")).build());
 
             deployHelper.addEntry(eb.startBooleanToggle(Text.literal("Enabled"), cfg.deployHelperEnabled)
                 .setDefaultValue(false)
@@ -1035,7 +1240,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             deployHelper.addEntry(eb.startStrList(Text.literal("Rules"), new ArrayList<>(cfg.deployHelperRules))
                 .setDefaultValue(new ArrayList<>())
-                .setTooltip(Text.literal("One rule per line. Format: itemPattern durationSeconds [bufferSeconds]\n\nitemPattern     — item display name or registry ID substring.\nUnderscores = spaces.\ndurationSeconds — how long the item's effect lasts before it needs\nre-using.\nbufferSeconds   — how early to remind you, before the effect actually\nends (default 3).\n\nExamples:\n  mithril_lantern 300 5\n  healing_wand 20 3"))
+                .setTooltip(Text.literal("One rule per line. Format: itemPattern durationSeconds [bufferSeconds]\n\nitemPattern     — item display name or registry ID substring.\nUnderscores = spaces.\ndurationSeconds — how long the item's effect lasts before it needs\nre-using.\nbufferSeconds   — how early to remind you, before the effect actually\nends (default 3). Add a trailing \"t\" to give this in ticks (20/sec)\ninstead of seconds, e.g. \"5t\" = 5 ticks.\n\nExamples:\n  mithril_lantern 300 5\n  dwarven_lantern 300 5t\n  healing_wand 20 3"))
                 .setSaveConsumer(v -> cfg.deployHelperRules = new ArrayList<>(v))
                 .build());
 
@@ -1093,6 +1298,124 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.deployHelperServerSwapDelayTicks = Math.max(0, v))
                 .build());
 
+            // ── Optimal Mining Helper ────────────────────────────────────────
+            ConfigCategory optimalMining = builder.getOrCreateCategory(Text.literal("Optimal Mining Helper"));
+
+            optimalMining.addEntry(eb.startTextDescription(Text.literal(
+                "Never touches your camera or your mining. It just picks whichever matching block "
+                + "within range is the best one to mine next and draws a small marker on it — the "
+                + "same priority-weighted targeting SSBUX's Aim Assist uses, minus the actual aiming.")).build());
+
+            optimalMining.addEntry(eb.startBooleanToggle(Text.literal("Enabled"), cfg.optimalMiningEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Toggle with Numpad 1 in-game."))
+                .setSaveConsumer(v -> cfg.optimalMiningEnabled = v)
+                .build());
+
+            optimalMining.addEntry(eb.startDoubleField(Text.literal("Range"), cfg.optimalMiningRange)
+                .setDefaultValue(4.5)
+                .setMin(1.0)
+                .setTooltip(Text.literal("How far away a matching block can be and still get picked."))
+                .setSaveConsumer(v -> cfg.optimalMiningRange = Math.max(1.0, v))
+                .build());
+
+            optimalMining.addEntry(eb.startDoubleField(Text.literal("FOV"), cfg.optimalMiningFov)
+                .setDefaultValue(30.0)
+                .setMin(1.0).setMax(180.0)
+                .setTooltip(Text.literal("How far off-center (degrees) a matching block can be and still get\npicked. Lower = only considers blocks close to where you're already\nlooking."))
+                .setSaveConsumer(v -> cfg.optimalMiningFov = Math.max(1.0, Math.min(180.0, v)))
+                .build());
+
+            optimalMining.addEntry(eb.startStrList(Text.literal("Blocks"), new ArrayList<>(cfg.optimalMiningBlocks))
+                .setDefaultValue(new ArrayList<>())
+                .setTooltip(Text.literal("Block patterns to consider, one per line (registry ID or display\nname substring, underscores = spaces). Add a trailing priority\nnumber to prefer that pattern over plain (priority 0) matches, e.g.\n\"mithril 3\"."))
+                .setSaveConsumer(v -> cfg.optimalMiningBlocks = new ArrayList<>(v))
+                .build());
+
+            optimalMining.addEntry(eb.startBooleanToggle(Text.literal("Target All Blocks"), cfg.optimalMiningTargetAll)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Overrides every toggle and pattern below — any non-air, non-fluid\nblock in range/FOV can be picked."))
+                .setSaveConsumer(v -> cfg.optimalMiningTargetAll = v)
+                .build());
+
+            addOptimalMiningOreRow(optimalMining, eb, "Diamond",       () -> cfg.optimalMiningTargetDiamond,       v -> cfg.optimalMiningTargetDiamond = v,       () -> cfg.optimalMiningPriorityDiamond,       v -> cfg.optimalMiningPriorityDiamond = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Emerald",       () -> cfg.optimalMiningTargetEmerald,       v -> cfg.optimalMiningTargetEmerald = v,       () -> cfg.optimalMiningPriorityEmerald,       v -> cfg.optimalMiningPriorityEmerald = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Gold",          () -> cfg.optimalMiningTargetGold,          v -> cfg.optimalMiningTargetGold = v,          () -> cfg.optimalMiningPriorityGold,          v -> cfg.optimalMiningPriorityGold = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Iron",          () -> cfg.optimalMiningTargetIron,          v -> cfg.optimalMiningTargetIron = v,          () -> cfg.optimalMiningPriorityIron,          v -> cfg.optimalMiningPriorityIron = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Coal",          () -> cfg.optimalMiningTargetCoal,          v -> cfg.optimalMiningTargetCoal = v,          () -> cfg.optimalMiningPriorityCoal,          v -> cfg.optimalMiningPriorityCoal = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Lapis",         () -> cfg.optimalMiningTargetLapis,         v -> cfg.optimalMiningTargetLapis = v,         () -> cfg.optimalMiningPriorityLapis,         v -> cfg.optimalMiningPriorityLapis = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Redstone",      () -> cfg.optimalMiningTargetRedstone,      v -> cfg.optimalMiningTargetRedstone = v,      () -> cfg.optimalMiningPriorityRedstone,      v -> cfg.optimalMiningPriorityRedstone = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Ancient Debris", () -> cfg.optimalMiningTargetAncientDebris, v -> cfg.optimalMiningTargetAncientDebris = v, () -> cfg.optimalMiningPriorityAncientDebris, v -> cfg.optimalMiningPriorityAncientDebris = v);
+            addOptimalMiningOreRow(optimalMining, eb, "Obsidian",      () -> cfg.optimalMiningTargetObsidian,      v -> cfg.optimalMiningTargetObsidian = v,      () -> cfg.optimalMiningPriorityObsidian,      v -> cfg.optimalMiningPriorityObsidian = v);
+
+            optimalMining.addEntry(eb.startColorField(Text.literal("Marker Color"),
+                    (cfg.optimalMiningColorR << 16) | (cfg.optimalMiningColorG << 8) | cfg.optimalMiningColorB)
+                .setDefaultValue(0x00DCFF)
+                .setTooltip(Text.literal("Marker outline color."))
+                .setSaveConsumer(v -> {
+                    cfg.optimalMiningColorR = (v >> 16) & 0xFF;
+                    cfg.optimalMiningColorG = (v >> 8) & 0xFF;
+                    cfg.optimalMiningColorB = v & 0xFF;
+                })
+                .build());
+
+            optimalMining.addEntry(eb.startIntSlider(Text.literal("Marker Alpha"), cfg.optimalMiningAlpha, 0, 255)
+                .setDefaultValue(255)
+                .setTooltip(Text.literal("Marker outline opacity."))
+                .setSaveConsumer(v -> cfg.optimalMiningAlpha = v)
+                .build());
+
+            optimalMining.addEntry(eb.startDoubleField(Text.literal("Marker Size"), cfg.optimalMiningMarkerSize)
+                .setDefaultValue(0.35)
+                .setMin(0.05).setMax(0.5)
+                .setTooltip(Text.literal("Half-width (in blocks) of the marker square drawn on the target's\nface."))
+                .setSaveConsumer(v -> cfg.optimalMiningMarkerSize = Math.max(0.05, Math.min(0.5, v)))
+                .build());
+
+            optimalMining.addEntry(eb.startFloatField(Text.literal("Marker Line Width"), cfg.optimalMiningLineWidth)
+                .setDefaultValue(1.5f)
+                .setTooltip(Text.literal("Thickness of the marker's outline."))
+                .setSaveConsumer(v -> cfg.optimalMiningLineWidth = Math.max(0.5f, v))
+                .build());
+
+            // ── Attackable Indicator ─────────────────────────────────────────
+            ConfigCategory attackable = builder.getOrCreateCategory(Text.literal("Attackable Indicator"));
+
+            attackable.addEntry(eb.startTextDescription(Text.literal(
+                "Never touches your aim or attack. Just draws a small triangle under the crosshair "
+                + "whenever whatever's under it right now is a live, attackable entity — the same one "
+                + "vanilla itself would swing at.")).build());
+
+            attackable.addEntry(eb.startBooleanToggle(Text.literal("Enabled"), cfg.attackableIndicatorEnabled)
+                .setDefaultValue(true)
+                .setSaveConsumer(v -> cfg.attackableIndicatorEnabled = v)
+                .build());
+
+            attackable.addEntry(eb.startIntSlider(Text.literal("Size"), cfg.attackableIndicatorSize, 2, 20)
+                .setDefaultValue(6)
+                .setSaveConsumer(v -> cfg.attackableIndicatorSize = v)
+                .build());
+
+            attackable.addEntry(eb.startIntSlider(Text.literal("Offset Below Crosshair"), cfg.attackableIndicatorOffsetY, 0, 40)
+                .setDefaultValue(12)
+                .setSaveConsumer(v -> cfg.attackableIndicatorOffsetY = v)
+                .build());
+
+            attackable.addEntry(eb.startColorField(Text.literal("Color"),
+                    (cfg.attackableIndicatorColorR << 16) | (cfg.attackableIndicatorColorG << 8) | cfg.attackableIndicatorColorB)
+                .setDefaultValue(0xFF3C3C)
+                .setSaveConsumer(v -> {
+                    cfg.attackableIndicatorColorR = (v >> 16) & 0xFF;
+                    cfg.attackableIndicatorColorG = (v >> 8) & 0xFF;
+                    cfg.attackableIndicatorColorB = v & 0xFF;
+                })
+                .build());
+
+            attackable.addEntry(eb.startIntSlider(Text.literal("Alpha"), cfg.attackableIndicatorAlpha, 0, 255)
+                .setDefaultValue(255)
+                .setSaveConsumer(v -> cfg.attackableIndicatorAlpha = v)
+                .build());
+
             // ── Experience Bottles ──────────────────────────────────────────────
             ConfigCategory expBottles = builder.getOrCreateCategory(Text.literal("Experience Bottles"));
 
@@ -1120,75 +1443,6 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.autoThrowExpBottlesMaxTicks = v)
                 .build());
 
-            // ── Automation ────────────────────────────────────────────────────
-            ConfigCategory auto = builder.getOrCreateCategory(Text.literal("Automation"));
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy"), cfg.autoDeployEnabled)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("Automatically re-use an item shortly before its active duration runs\nout (e.g. Mithril Lantern, Healing Wand), so the effect never lapses.\nToggle with Numpad 1 in-game.\nStarts tracking a rule once it sees the item either used manually or\nalready held in your hotbar while enabled."))
-                .setSaveConsumer(v -> cfg.autoDeployEnabled = v)
-                .build());
-
-            auto.addEntry(eb.startStrList(Text.literal("Auto Deploy Rules"), new ArrayList<>(cfg.autoDeployRules))
-                .setDefaultValue(new ArrayList<>())
-                .setTooltip(Text.literal("One rule per line. Format: itemPattern durationSeconds [bufferSeconds]\n[place]\n\nitemPattern    — item display name or registry ID substring.\nUnderscores = spaces.\ndurationSeconds — how long the item's effect lasts before it needs\nre-using.\nbufferSeconds  — how early to re-use it before the effect actually\nends (default 3).\nplace          — add this for deployables that must be aimed at a\nsurface to place\n                                  (e.g. Mithril Lantern), instead of\n                 just right-clicked in the air.\n                                  Uses whatever block you're looking\n                 at, or the ground at your feet.\n\nExamples:\n  mithril_lantern 300 5 place\n  healing_wand 20 3"))
-                .setSaveConsumer(v -> cfg.autoDeployRules = new ArrayList<>(v))
-                .build());
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy HUD"), cfg.autoDeployHudEnabled)
-                .setDefaultValue(true)
-                .setTooltip(Text.literal("Show a countdown for each tracked Auto Deploy rule. Drag it while no\nscreen is open (respects the HUD lock setting)."))
-                .setSaveConsumer(v -> cfg.autoDeployHudEnabled = v)
-                .build());
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy World Detection"), cfg.autoDeployWorldDetection)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("Optional: for \"place\" rules, scan the world for the actual placed\nentity instead of only trusting the timer. Minecraft doesn't expose\ntrue placer/owner info to the client, so \"yours\" is approximated as a\nmatching entity near where you last placed one — shown on the HUD, and\nused to redeploy immediately if yours disappears early instead of\nwaiting on the timer. \"Nearby\" count/distance shown otherwise is the\nclosest match as a rough stand-in for \"strongest in range\" — there's\nno confirmed way to read a real duration off someone else's placed\nentity."))
-                .setSaveConsumer(v -> cfg.autoDeployWorldDetection = v)
-                .build());
-
-            auto.addEntry(eb.startDoubleField(Text.literal("Auto Deploy World Range"), cfg.autoDeployWorldRange)
-                .setDefaultValue(16.0)
-                .setTooltip(Text.literal("How far to scan for placed deployable entities when World Detection is on."))
-                .setSaveConsumer(v -> cfg.autoDeployWorldRange = Math.max(1.0, v))
-                .build());
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy Reset Timer On Toggle"), cfg.autoDeployResetTimerOnToggle)
-                .setDefaultValue(true)
-                .setTooltip(Text.literal("Resets every rule's timer to 0 elapsed whenever Auto Deploy is turned\non or off (keybind, this menu, or /ssba cfg — any of them). Without\nthis, time keeps passing while it's off, so re-enabling later can\nimmediately redeploy instead of starting a fresh full wait."))
-                .setSaveConsumer(v -> cfg.autoDeployResetTimerOnToggle = v)
-                .build());
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy Reset Timer On Server Swap"), cfg.autoDeployResetTimerOnIslandChange)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("Resets every rule's timer to 0 elapsed when you arrive on a new\nisland, since a timer tracked on the island you just left is stale —\neach island is a genuinely separate backend server. Server swap is\ndetected via Minecraft's own level-loading screen closing, after\nServer Swap Delay below."))
-                .setSaveConsumer(v -> cfg.autoDeployResetTimerOnIslandChange = v)
-                .build());
-
-            auto.addEntry(eb.startBooleanToggle(Text.literal("Auto Deploy Fire On Server Swap"), cfg.autoDeployFireOnIslandChange)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("Same server-swap detection as above, but instead of (or alongside)\njust resetting the wait timer, immediately attempts a real redeploy —\nfor deployables you want back down right away rather than after the\nusual duration/buffer wait."))
-                .setSaveConsumer(v -> cfg.autoDeployFireOnIslandChange = v)
-                .build());
-
-            auto.addEntry(eb.startIntSlider(Text.literal("Auto Deploy Server Swap Delay (ticks)"), cfg.autoDeployServerSwapDelayTicks, 0, 200)
-                .setDefaultValue(20)
-                .setTooltip(Text.literal("How long after the level-loading screen closes before actually\nresetting/firing — chunks, entities, and hotbar state aren't\nnecessarily settled yet the instant it closes. Only matters if Reset\nTimer On Server Swap or Fire On Server Swap above is on."))
-                .setSaveConsumer(v -> cfg.autoDeployServerSwapDelayTicks = Math.max(0, v))
-                .build());
-
-            auto.addEntry(eb.startIntSlider(Text.literal("Auto Deploy Swap Delay (ticks)"), cfg.autoDeploySwapDelayTicks, 0, 40)
-                .setDefaultValue(6)
-                .setTooltip(Text.literal("How long to just be holding the deployable before actually using/\nplacing it, once a redeploy starts. 0 = instant (the old behavior) —\ndoing the whole swap-use-swap-back sequence in a single tick reads as\nan obvious automated action, so this defaults to a small delay instead."))
-                .setSaveConsumer(v -> cfg.autoDeploySwapDelayTicks = Math.max(0, v))
-                .build());
-
-            auto.addEntry(eb.startIntSlider(Text.literal("Auto Deploy Swap-Back Delay (ticks)"), cfg.autoDeploySwapBackDelayTicks, 0, 40)
-                .setDefaultValue(6)
-                .setTooltip(Text.literal("How long to keep holding the deployable after using/placing it,\nbefore switching back to whatever was selected before."))
-                .setSaveConsumer(v -> cfg.autoDeploySwapBackDelayTicks = Math.max(0, v))
-                .build());
-
             // ── Invisible Players ─────────────────────────────────────────────
             ConfigCategory invisEsp = builder.getOrCreateCategory(Text.literal("Invisible Players"));
 
@@ -1200,5 +1454,21 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             return builder.build();
         };
+    }
+
+    /** One ore's "Target X" toggle + "X Priority" slider pair for Optimal Mining Helper — same
+     *  shape repeated for every ore type, factored out rather than pasted nine times over. */
+    private static void addOptimalMiningOreRow(ConfigCategory category, ConfigEntryBuilder eb, String label,
+            java.util.function.Supplier<Boolean> targetGetter, java.util.function.Consumer<Boolean> targetSetter,
+            java.util.function.Supplier<Integer> priorityGetter, java.util.function.Consumer<Integer> prioritySetter) {
+        category.addEntry(eb.startBooleanToggle(Text.literal("Target " + label), targetGetter.get())
+            .setDefaultValue(false)
+            .setSaveConsumer(targetSetter::accept)
+            .build());
+        category.addEntry(eb.startIntSlider(Text.literal(label + " Priority"), priorityGetter.get(), 0, 10)
+            .setDefaultValue(0)
+            .setTooltip(Text.literal("Higher = preferred over other matches. Only matters while Target " + label + " above is on."))
+            .setSaveConsumer(prioritySetter::accept)
+            .build());
     }
 }

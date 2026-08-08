@@ -120,8 +120,8 @@ public class WindHud {
         if (!windFound && !arrowLeft && !arrowRight) return;
 
         if (!windFound) {
-            if (arrowLeft)  drawArrow(ctx, mc, "⋖", 2, cy, 0xFF55FF55);
-            if (arrowRight) drawArrow(ctx, mc, "⋗", sw - 14, cy, 0xFF55FF55);
+            if (arrowLeft)  drawChevron(ctx, 2, cy, ARROW_SIZE, false, 0xFF55FF55);
+            if (arrowRight) drawChevron(ctx, sw - 2 - ARROW_SIZE, cy, ARROW_SIZE, true, 0xFF55FF55);
             return;
         }
 
@@ -135,18 +135,35 @@ public class WindHud {
 
         if (windOffset < -0.05f) {
             int x = Math.max(2, (int)(10 - abs * 8));
-            drawArrow(ctx, mc, "⋖", x, cy, color);
-            if (abs > 0.5f) drawArrow(ctx, mc, "⋖", x + 8, cy, color);
+            drawChevron(ctx, x, cy, ARROW_SIZE, false, color);
+            if (abs > 0.5f) drawChevron(ctx, x + 8, cy, ARROW_SIZE, false, color);
         } else if (windOffset > 0.05f) {
             int x = sw - 14 + (int)(abs * 8);
-            drawArrow(ctx, mc, "⋗", x - 8, cy, color);
-            if (abs > 0.5f) drawArrow(ctx, mc, "⋗", x, cy, color);
+            drawChevron(ctx, x - 8, cy, ARROW_SIZE, true, color);
+            if (abs > 0.5f) drawChevron(ctx, x, cy, ARROW_SIZE, true, color);
         }
     }
 
-    private static void drawArrow(DrawContext ctx, MinecraftClient mc, String sym, int x, int y, int color) {
-        ctx.fill(x - 2, y - 2, x + mc.textRenderer.getWidth(sym) + 2, y + mc.textRenderer.fontHeight + 2, 0xAA000000);
-        ctx.drawText(mc.textRenderer, sym, x, y, color, false);
+    private static final int ARROW_SIZE = 10;
+
+    /** A solid, clean triangular chevron (▶/◀) instead of a math-symbol text glyph — reads much
+     *  closer to Hypixel's own compass icon style than a monospace font character does. A slightly
+     *  larger dark outline triangle drawn first gives it contrast against any background, in place
+     *  of the old flat black backing box (which read more like a debug overlay than a game HUD
+     *  icon). */
+    private static void drawChevron(DrawContext ctx, int x, int y, int size, boolean pointRight, int color) {
+        drawTriangle(ctx, x - 1, y - 1, size + 2, pointRight, 0xD0000000);
+        drawTriangle(ctx, x, y, size, pointRight, color);
+    }
+
+    private static void drawTriangle(DrawContext ctx, int x, int y, int size, boolean pointRight, int color) {
+        int half = size / 2;
+        for (int row = 0; row <= size; row++) {
+            int reach = half - Math.abs(row - half);
+            if (reach <= 0) continue;
+            if (pointRight) ctx.fill(x, y + row, x + reach, y + row + 1, color);
+            else            ctx.fill(x + size - reach, y + row, x + size, y + row + 1, color);
+        }
     }
 
     private static String findLine(MinecraftClient mc, String search) {

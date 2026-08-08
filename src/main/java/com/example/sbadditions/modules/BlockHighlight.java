@@ -1,8 +1,11 @@
 package com.example.sbadditions.modules;
 
+import com.example.sbadditions.EspColor;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.block.Block;
@@ -15,14 +18,15 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
  * Block Highlight — deliberately NOT called "ESP": a translucent colored overlay fills only the
@@ -34,13 +38,47 @@ import java.util.Set;
  */
 public class BlockHighlight {
 
-    private record Target(BlockPos pos, boolean nx, boolean px, boolean ny, boolean py, boolean nz, boolean pz) {}
+    // Package-private (not private) — HighlightMeshModel reads the exposure flags directly, see
+    // meshTargetFor() below. outlineColor is null (use the global Border Color) unless this
+    // position's matched pattern gave its own via "Outlined" set mode — see buildPatterns.
+    record Target(BlockPos pos, int color, Integer outlineColor, boolean nx, boolean px, boolean ny, boolean py, boolean nz, boolean pz) {}
+
+    /** Scan-time match result for one Block type: its resolved fill color, plus an optional
+     *  per-pattern outline color override (null = use the global Border Color). */
+    private record MatchResult(int color, Integer outlineColor) {}
+
+    /** One Blocks entry: pattern + its resolved fill color (the global Color, or a per-pattern
+     *  override from a "pattern [color] [outlineColor]" syntax line — see EspColor.parseColorToken)
+     *  + an optional per-pattern outline/border color override ("Outlined" set mode — see
+     *  buildPatterns). Either override is null when not given, falling back to the global Color /
+     *  Border Color respectively. */
+    private record BlockPattern(String pattern, Integer color, Integer outlineColor) {}
+
+    // Fallback "shape" for a plain full cube — used both when Respect Block Shape is off, and as
+    // the fallback for the rare block whose outline shape is genuinely empty.
+    private static final List<Box> DEFAULT_BOX = List.of(new Box(0, 0, 0, 1, 1, 1));
 
     private static KeyBinding toggleKey;
     private static volatile List<Target> targets = new ArrayList<>();
     private static volatile List<Target> pendingTargets = null;
     private static Thread scanThread = null;
     private static int ticksSinceScan = 0;
+
+    // Mesh Mode's position -> Target lookup, read by HighlightMeshModel.emitQuads on Sodium's own
+    // mesh-builder worker threads (potentially several, concurrently) — same volatile-reference-swap
+    // pattern as targets/pendingTargets above, since only ever swapping the WHOLE map atomically (never
+    // mutating one in place) is what makes concurrent lock-free reads from those threads safe. Stores
+    // the full Target (not just its color) so the mesh model can reuse the SAME per-face exposure
+    // flags (nx/px/ny/py/nz/pz) the classic overlay already relies on, instead of trusting the
+    // cullTest predicate FRAPI passes into emitQuads to mean the same thing — cullTest's exact
+    // semantics under Sodium's specific compatibility layer weren't reliably confirmable, and using
+    // our own already-correct exposure data sidesteps that uncertainty entirely.
+    private static volatile Map<BlockPos, Target> meshColors = Map.of();
+    // Reference (not content) comparison against targets to detect "did anything actually change since
+    // the last time we synced Mesh Mode's copy" — targets is itself always a freshly-allocated list on
+    // every mutation (scan swap-in, removeMinedBlock, pruneMinedBlocks), so a cheap != check reliably
+    // catches every change without needing a deep diff just to know whether one is needed at all.
+    private static List<Target> lastMeshSourceTargets = null;
 
     public static void init() {
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -51,6 +89,163 @@ public class BlockHighlight {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlight::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(BlockHighlight::onRender);
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register(
+            (world, player, pos, state, blockEntity) -> {
+                if (SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks) removeMinedBlock(pos);
+            });
+
+        // Wraps EVERY block's baked model, globally, so Mesh Mode can bake highlight quads straight
+        // into the chunk mesh for whichever positions are currently highlighted — see
+        // HighlightMeshModel for why this is what actually makes Mesh Mode real-time (Sodium's own
+        // mesh build does the culling, not a per-frame CPU scan). Registered unconditionally
+        // (regardless of whether Mesh Mode is even on) since re-registering model modifiers can't
+        // happen mid-session — the wrapper itself is a no-op beyond one map lookup when the mode is
+        // off or a position isn't highlighted, so there's no cost to always having it in place.
+        ModelLoadingPlugin.register(ctx -> ctx.modifyBlockModelAfterBake()
+            .register(ModelModifier.WRAP_PHASE, (original, modCtx) -> new HighlightMeshModel(original)));
+    }
+
+    /** Mesh Mode's per-position lookup — null if Mesh Mode is off or this position isn't currently
+     *  highlighted. Called from HighlightMeshModel on Sodium's mesh-builder threads. */
+    static Target meshTargetFor(BlockPos pos) {
+        return meshColors.get(pos);
+    }
+
+    /** Drops a just-mined block from the highlight immediately instead of waiting for the next
+     *  periodic scan — swaps in a filtered copy rather than mutating in place, same volatile-
+     *  reference-swap pattern the scan thread itself uses, since the render thread reads
+     *  {@code targets} concurrently. */
+    private static void removeMinedBlock(BlockPos pos) {
+        List<Target> current = targets;
+        if (current.stream().anyMatch(t -> t.pos().equals(pos))) {
+            List<Target> filtered = new ArrayList<>(current.size());
+            for (Target t : current) if (!t.pos().equals(pos)) filtered.add(t);
+            targets = filtered;
+        }
+        List<Target> pending = pendingTargets;
+        if (pending != null && pending.stream().anyMatch(t -> t.pos().equals(pos))) {
+            List<Target> filtered = new ArrayList<>(pending.size());
+            for (Target t : pending) if (!t.pos().equals(pos)) filtered.add(t);
+            pendingTargets = filtered;
+        }
+    }
+
+    /** Ground-truth backstop for removeMinedBlock() above — every tick, drops any matched position
+     *  that no longer actually matches (mined into air, OR changed into some other unmatched block —
+     *  see stillMatches), regardless of whether/when the client's own break-completion event fired
+     *  for it (SkyBlock's server-authoritative mining with custom speed/hardness can lag that
+     *  client-predicted event). Lazy copy-on-write: only allocates a new list when something actually
+     *  needs removing. */
+    private static void pruneMinedBlocks(net.minecraft.world.World world, List<BlockPattern> patterns) {
+        List<Target> current = targets;
+        List<Target> filtered = null;
+        for (int i = 0; i < current.size(); i++) {
+            Target t = current.get(i);
+            if (!stillMatches(world, t.pos(), patterns)) {
+                if (filtered == null) filtered = new ArrayList<>(current.subList(0, i));
+            } else if (filtered != null) {
+                filtered.add(t);
+            }
+        }
+        if (filtered != null) targets = filtered;
+    }
+
+    /** Keeps Mesh Mode's position->color map in sync with targets, and reschedules a chunk mesh
+     *  rebuild for exactly the positions whose highlight state actually changed (newly added,
+     *  removed, or recolored) — everything else's mesh already reflects the current state and is
+     *  left alone, so toggling one block doesn't force a rebuild of the whole highlighted set. A
+     *  no-op (skips straight past the diff) whenever targets hasn't actually changed since last
+     *  call, and whenever Mesh Mode has never had anything to bake (the common case — it defaults
+     *  off), so this costs essentially nothing while unused. */
+    private static void syncMeshIfChanged(MinecraftClient mc, SBAdditionsConfig cfg) {
+        List<Target> current = targets;
+        if (current == lastMeshSourceTargets) return;
+        lastMeshSourceTargets = current;
+
+        Map<BlockPos, Target> oldMesh = meshColors;
+        Map<BlockPos, Target> newMesh;
+        if (cfg.blockHighlightMeshMode) {
+            newMesh = new HashMap<>(current.size());
+            for (Target t : current) newMesh.put(t.pos(), t);
+        } else {
+            newMesh = Map.of();
+        }
+        meshColors = newMesh;
+        if (oldMesh.isEmpty() && newMesh.isEmpty()) return;
+        if (mc.world == null) return; // nothing loaded to schedule a rebuild against (e.g. just disconnected)
+
+        for (Map.Entry<BlockPos, Target> e : newMesh.entrySet()) {
+            if (!e.getValue().equals(oldMesh.get(e.getKey()))) scheduleMeshRebuild(mc, e.getKey());
+        }
+        for (BlockPos pos : oldMesh.keySet()) {
+            if (!newMesh.containsKey(pos)) scheduleMeshRebuild(mc, pos);
+        }
+    }
+
+    /** Forces the chunk section containing {@code pos} to rebuild its mesh — the same mechanism
+     *  vanilla uses internally when a real block state changes, just triggered manually here since
+     *  nothing about the block itself is actually changing, only what HighlightMeshModel will bake
+     *  into it next time it's asked. */
+    private static void scheduleMeshRebuild(MinecraftClient mc, BlockPos pos) {
+        mc.worldRenderer.scheduleBlockRenders(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /** "pattern [color] [outlineColor]" per entry. A single trailing color token overrides the
+     *  global Color just for that pattern (unchanged from before). A SECOND trailing color token —
+     *  i.e. the last two tokens BOTH parse as colors — additionally overrides the global Border
+     *  Color just for that pattern too ("Outlined" set mode: {@code /ssbu blockhighlight set
+     *  outlined pattern1 fillColor1 outlineColor1 pattern2 fillColor2 outlineColor2 ...}). Either
+     *  color token can carry its own alpha (8 hex digits, RRGGBBAA — see
+     *  EspColor.parseColorTokenARGB); without one each just inherits the matching global Alpha /
+     *  Border Alpha slider. Cheap enough (just parsing a handful of config lines) to rebuild every
+     *  tick wherever it's needed, rather than caching — shared by the scan itself and the
+     *  ground-truth removal check below, so both always see the exact same current pattern list. */
+    private static List<BlockPattern> buildPatterns(SBAdditionsConfig cfg) {
+        List<BlockPattern> patterns = new ArrayList<>();
+        for (String line : cfg.blockHighlightBlocks) {
+            if (line == null || line.isBlank()) continue;
+            String trimmed = line.trim();
+            String[] parts = trimmed.split("\\s+");
+            String pattern = trimmed;
+            Integer color = null;
+            Integer outlineColor = null;
+            if (parts.length >= 3) {
+                Integer lastAsColor = EspColor.parseColorTokenARGB(parts[parts.length - 1], cfg.blockHighlightBorderAlpha);
+                Integer secondLastAsColor = EspColor.parseColorTokenARGB(parts[parts.length - 2], cfg.blockHighlightAlpha);
+                if (lastAsColor != null && secondLastAsColor != null) {
+                    outlineColor = lastAsColor;
+                    color = secondLastAsColor;
+                    pattern = String.join(" ", java.util.Arrays.copyOf(parts, parts.length - 2));
+                }
+            }
+            if (color == null && parts.length >= 2) {
+                Integer parsed = EspColor.parseColorTokenARGB(parts[parts.length - 1], cfg.blockHighlightAlpha);
+                if (parsed != null) {
+                    color = parsed;
+                    pattern = trimmed.substring(0, trimmed.lastIndexOf(parts[parts.length - 1])).trim();
+                }
+            }
+            patterns.add(new BlockPattern(pattern, color, outlineColor));
+        }
+        return patterns;
+    }
+
+    /** Whether the block CURRENTLY at {@code pos} still matches any configured pattern — the real
+     *  ground-truth removal check. Deliberately not just "is it air": some SkyBlock mining doesn't
+     *  actually leave air behind at all (certain ore veins get replaced with plain stone, bedrock-
+     *  looking filler, etc. instead of a true air gap), so an air-only check missed those entirely
+     *  and left a highlight glued to a block that had already changed into something unmatched. */
+    private static boolean stillMatches(net.minecraft.world.World world, BlockPos pos, List<BlockPattern> patterns) {
+        BlockState state = world.getBlockState(pos);
+        if (state.isAir()) return false;
+        Block b = state.getBlock();
+        String id = net.minecraft.registry.Registries.BLOCK.getId(b).toString();
+        String name = b.getName().getString().toLowerCase();
+        for (BlockPattern bp : patterns) {
+            if (bp.pattern().isBlank()) continue;
+            if (SBAdditionsConfig.matchesBlock(id, name, bp.pattern())) return true;
+        }
+        return false;
     }
 
     private static void onTick(MinecraftClient mc) {
@@ -63,55 +258,138 @@ public class BlockHighlight {
                     "[Block Highlight] " + (cfg.blockHighlightEnabled ? "ON" : "OFF")), true);
         }
 
+        // Re-validated against ground truth right here, before it's ever visible — a scan can take
+        // long enough (large radius) that a block mined partway through gets caught mid-scan, which
+        // would otherwise resurrect an already-pruned block the instant it's swapped in.
         List<Target> ready = pendingTargets;
         if (ready != null) {
+            if (cfg.blockHighlightRemoveMinedBlocks && mc.world != null) {
+                net.minecraft.world.World w = mc.world;
+                List<BlockPattern> revalidatePatterns = buildPatterns(cfg);
+                List<Target> revalidated = new ArrayList<>(ready.size());
+                for (Target t : ready) if (stillMatches(w, t.pos(), revalidatePatterns)) revalidated.add(t);
+                ready = revalidated;
+            }
             targets = ready;
             pendingTargets = null;
         }
 
-        if (!cfg.blockHighlightEnabled) { targets = new ArrayList<>(); return; }
-        if (mc.player == null || mc.world == null) { targets = new ArrayList<>(); return; }
+        if (!cfg.blockHighlightEnabled) { targets = new ArrayList<>(); syncMeshIfChanged(mc, cfg); return; }
+        if (mc.player == null || mc.world == null) { targets = new ArrayList<>(); syncMeshIfChanged(mc, cfg); return; }
+
+        // Checked every tick (not gated by scanInterval below) — see pruneMinedBlocks above.
+        if (cfg.blockHighlightRemoveMinedBlocks) pruneMinedBlocks(mc.world, buildPatterns(cfg));
+
+        // Covers every way targets can have changed since the last check: this tick's scan swap-in
+        // above, pruneMinedBlocks just now, or a removeMinedBlock() block-break event that fired
+        // between ticks — all of them replace targets with a freshly-allocated list, so the cheap
+        // reference check inside catches all three without needing three separate call sites.
+        syncMeshIfChanged(mc, cfg);
+
+        // Checked in THIS order deliberately: bail immediately if a scan is still running (never
+        // stack scans), then apply scanInterval as a minimum gap between scan STARTS — not a fixed
+        // cadence. A scan that finishes faster than scanInterval starts its successor right away
+        // instead of waiting out the rest of a fixed window it didn't need; only a scan that's
+        // still genuinely running blocks the next one. This is what actually determines how
+        // "realtime" this feels — previously the fixed-cadence version could sit idle for most of
+        // its window even when a scan completed almost instantly.
+        if (scanThread != null && scanThread.isAlive()) return;
         if (++ticksSinceScan < cfg.blockHighlightScanInterval) return;
         ticksSinceScan = 0;
 
-        if (scanThread != null && scanThread.isAlive()) return;
-
         final BlockPos center = mc.player.getBlockPos();
-        final int r = cfg.blockHighlightScanRadius;
+        final int r = cfg.blockHighlightUnlimitedScanRadius
+            ? mc.options.getClampedViewDistance() * 16
+            : cfg.blockHighlightScanRadius;
         final net.minecraft.world.World world = mc.world;
-        final List<String> patterns = new ArrayList<>(cfg.blockHighlightBlocks);
+        final int defaultColor = (cfg.blockHighlightAlpha << 24) | (cfg.blockHighlightColorR << 16) | (cfg.blockHighlightColorG << 8) | cfg.blockHighlightColorB;
+
+        // Coarse "can't possibly be visible" pre-filter: skip positions well outside the player's
+        // view cone before touching chunk/block data for them at all — the cheapest check available
+        // per position, and the volume is dominated by blocks behind/beside the player that were
+        // never going to render regardless of what they are. Deliberately generous (wide margin,
+        // near-field exemption) since this only needs to rule out blocks that truly cannot be seen —
+        // false positives just cost a bit of wasted work, false negatives would mean a real visible
+        // match silently never highlighting.
+        // Skipped entirely in Mesh Mode — see the meshMode check at the actual filter below for why:
+        // it turns "which positions are matched" into something that changes just from turning the
+        // camera, and Mesh Mode reacts to every such change with a real chunk mesh rebuild.
+        final Vec3d eyePos = mc.player.getCameraPosVec(1.0f);
+        final Vec3d look = mc.player.getRotationVec(1.0f);
+        final double fovHalfDeg = (mc.options.getFov().getValue() / 2.0) + cfg.blockHighlightViewConeMarginDegrees;
+        final double cosHalfFov = Math.cos(Math.toRadians(Math.min(fovHalfDeg, 179.0)));
+        final double nearFieldDistSq = 6.0 * 6.0; // always considered regardless of angle
+        final boolean viewConeFilter = cfg.blockHighlightViewConeFilter;
+
+        final List<BlockPattern> patterns = buildPatterns(cfg);
 
         scanThread = new Thread(() -> {
             List<Target> found = new ArrayList<>();
             try {
-                Set<BlockPos> matched = new HashSet<>();
+                java.util.Map<BlockPos, MatchResult> matched = new java.util.HashMap<>();
+                // Per-unique-Block-type cache for this scan — matching only ever depends on the
+                // block's own identity (registry id/name), never its position, so redoing the same
+                // string comparisons for every occurrence of the same common block (stone, dirt,
+                // deepslate, ...) across a huge volume was the actual bottleneck, not the volume
+                // size itself. Colors are now full packed ARGB, so every 32-bit value (including -1,
+                // opaque white) is a legitimate color — "no match" has to be tracked via containsKey
+                // instead of a magic sentinel value, unlike the old RGB-only version of this cache. A
+                // real block registry only has on the order of ~1000 distinct types, so this cache
+                // stays small regardless of how many positions get scanned.
+                java.util.Map<Block, MatchResult> blockMatchCache = new java.util.HashMap<>();
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dy = -r; dy <= r; dy++) {
                         for (int dz = -r; dz <= r; dz++) {
                             BlockPos pos = center.add(dx, dy, dz);
-                            Block b = world.getBlockState(pos).getBlock();
-                            String id = net.minecraft.registry.Registries.BLOCK.getId(b).toString();
-                            String name = b.getName().getString().toLowerCase();
-                            for (String pattern : patterns) {
-                                if (pattern == null || pattern.isBlank()) continue;
-                                if (SBAdditionsConfig.matchesBlock(id, name, pattern)) {
-                                    matched.add(pos.toImmutable());
-                                    break;
-                                }
+                            double bx = (pos.getX() + 0.5) - eyePos.x;
+                            double by = (pos.getY() + 0.5) - eyePos.y;
+                            double bz = (pos.getZ() + 0.5) - eyePos.z;
+                            double distSq = bx * bx + by * by + bz * bz;
+                            // Off by default under Mesh Mode — see blockHighlightViewConeFilter's own
+                            // comment for why (turns camera movement into chunk mesh rebuilds there).
+                            // Opt-in, not tied to Mesh Mode directly, since a small enough scan radius
+                            // makes that cost tolerable and this is still a real scan-cost win either way.
+                            if (viewConeFilter && distSq > nearFieldDistSq) {
+                                double dist = Math.sqrt(distSq);
+                                double dot = (bx * look.x + by * look.y + bz * look.z) / dist;
+                                if (dot < cosHalfFov) continue; // well outside the view cone — can't possibly be visible
                             }
+                            BlockState state = world.getBlockState(pos);
+                            if (state.isAir()) continue; // can never match — skip before any string work at all
+                            Block b = state.getBlock();
+                            MatchResult cached;
+                            if (blockMatchCache.containsKey(b)) {
+                                cached = blockMatchCache.get(b);
+                            } else {
+                                cached = null; // stays null if nothing below matches — a real "no match" now
+                                String id = net.minecraft.registry.Registries.BLOCK.getId(b).toString();
+                                String name = b.getName().getString().toLowerCase();
+                                for (BlockPattern bp : patterns) {
+                                    if (bp.pattern().isBlank()) continue;
+                                    if (SBAdditionsConfig.matchesBlock(id, name, bp.pattern())) {
+                                        cached = new MatchResult(bp.color() != null ? bp.color() : defaultColor, bp.outlineColor());
+                                        break;
+                                    }
+                                }
+                                blockMatchCache.put(b, cached);
+                            }
+                            if (cached != null) matched.put(pos.toImmutable(), cached);
                         }
                     }
                 }
-                for (BlockPos pos : matched) {
-                    boolean nx = isAir(world, pos.add(-1, 0, 0));
-                    boolean px = isAir(world, pos.add( 1, 0, 0));
-                    boolean ny = isAir(world, pos.add( 0,-1, 0));
-                    boolean py = isAir(world, pos.add( 0, 1, 0));
-                    boolean nz = isAir(world, pos.add( 0, 0,-1));
-                    boolean pz = isAir(world, pos.add( 0, 0, 1));
-                    // "Exposed" means an air block is touching a side — skip entirely if none are.
+                for (var e : matched.entrySet()) {
+                    BlockPos pos = e.getKey();
+                    boolean nx = isExposedThrough(world, pos.add(-1, 0, 0));
+                    boolean px = isExposedThrough(world, pos.add( 1, 0, 0));
+                    boolean ny = isExposedThrough(world, pos.add( 0,-1, 0));
+                    boolean py = isExposedThrough(world, pos.add( 0, 1, 0));
+                    boolean nz = isExposedThrough(world, pos.add( 0, 0,-1));
+                    boolean pz = isExposedThrough(world, pos.add( 0, 0, 1));
+                    // "Exposed" means at least one side isn't fully hidden by a solid neighbour —
+                    // skip entirely if none are.
                     if (!(nx || px || ny || py || nz || pz)) continue;
-                    found.add(new Target(pos, nx, px, ny, py, nz, pz));
+                    MatchResult mr = e.getValue();
+                    found.add(new Target(pos, mr.color(), mr.outlineColor(), nx, px, ny, py, nz, pz));
                 }
             } catch (Exception ignored) {
                 // world may be unloaded mid-scan; keep whatever we collected
@@ -119,12 +397,25 @@ public class BlockHighlight {
             pendingTargets = found;
         }, "block-highlight-scan");
         scanThread.setDaemon(true);
+        // Below-normal priority — this now runs back-to-back as fast as it can (see the scanInterval
+        // comment above), which on lower core-count machines was starving Sodium's own chunk-mesh
+        // build threads of CPU time for long enough to look like "chunks stop loading" even though
+        // this thread never touches chunk building itself. Deprioritizing it costs a little scan
+        // throughput under heavy contention but keeps it from ever winning a core over rendering.
+        scanThread.setPriority(Thread.MIN_PRIORITY);
         scanThread.start();
     }
 
-    private static boolean isAir(net.minecraft.world.World world, BlockPos pos) {
+    /** A face is actually exposed (visibly not hidden) whenever the neighbour on that side isn't a
+     *  full opaque cube — not just when it's literal air. isOpaqueFullCube() is the same check
+     *  vanilla's own chunk mesher uses to decide whether a face needs rendering at all, so this
+     *  correctly treats glass, slabs, stairs, fences, leaves, carpets, signs, etc. as exposed too,
+     *  instead of only bare air — a plain air-only check was over-culling faces that are clearly
+     *  visible in-game. Faces against a genuinely solid neighbour (matched or not) still stay
+     *  hidden, same as before. */
+    private static boolean isExposedThrough(net.minecraft.world.World world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
-        return state.isAir();
+        return !state.isOpaqueFullCube();
     }
 
     private static void onRender(WorldRenderContext ctx) {
@@ -132,30 +423,237 @@ public class BlockHighlight {
         if (snapshot.isEmpty()) return;
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        // Mesh Mode bakes highlight quads straight into the chunk mesh (see HighlightMeshModel /
+        // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
+        if (cfg.blockHighlightMeshMode) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
         Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         MatrixStack matrices = new MatrixStack();
         MatrixStack.Entry entry = matrices.peek();
-        VertexConsumer buf = consumers.getBuffer(EspRenderer.highlightLayer());
+        net.minecraft.client.render.RenderLayer layer = cfg.blockHighlightTintMode
+            ? EspRenderer.tintLayer() : EspRenderer.highlightLayer();
+        VertexConsumer buf = consumers.getBuffer(layer);
 
-        int r = cfg.blockHighlightColorR, g = cfg.blockHighlightColorG, b = cfg.blockHighlightColorB;
-        int a = cfg.blockHighlightAlpha;
+        // Parsed once per frame (not per-target) — each block's own position still gives it a
+        // distinct, stable phase offset within the shared cycle below. Each entry can carry its own
+        // alpha (RRGGBBAA) same as a per-pattern color — falls back to the global Alpha slider for
+        // plain 6-digit/named entries, same as before.
+        List<Integer> cycleColors = null;
+        if (cfg.blockHighlightColorCycleEnabled && !cfg.blockHighlightColorCycleColors.isEmpty()) {
+            cycleColors = new ArrayList<>(cfg.blockHighlightColorCycleColors.size());
+            for (String token : cfg.blockHighlightColorCycleColors) {
+                Integer parsed = com.example.sbadditions.EspColor.parseColorTokenARGB(token, cfg.blockHighlightAlpha);
+                if (parsed != null) cycleColors.add(parsed);
+            }
+            if (cycleColors.isEmpty()) cycleColors = null;
+        }
+        double cycleSeconds = Math.max(0.05, cfg.blockHighlightColorCycleSeconds);
+        double nowSeconds = System.nanoTime() / 1_000_000_000.0;
+
+        // Border's own Color Cycle — same idea and same parsing as the fill's above, independent
+        // enable/list/speed so the two don't have to match.
+        List<Integer> borderCycleColors = null;
+        if (cfg.blockHighlightBorderColorCycleEnabled && !cfg.blockHighlightBorderColorCycleColors.isEmpty()) {
+            borderCycleColors = new ArrayList<>(cfg.blockHighlightBorderColorCycleColors.size());
+            for (String token : cfg.blockHighlightBorderColorCycleColors) {
+                Integer parsed = com.example.sbadditions.EspColor.parseColorTokenARGB(token, cfg.blockHighlightBorderAlpha);
+                if (parsed != null) borderCycleColors.add(parsed);
+            }
+            if (borderCycleColors.isEmpty()) borderCycleColors = null;
+        }
+        double borderCycleSeconds = Math.max(0.05, cfg.blockHighlightBorderColorCycleSeconds);
+
+        boolean border = cfg.blockHighlightBorderEnabled;
+        int bA = cfg.blockHighlightBorderAlpha;
+        float bw = (float) Math.max(0.0, Math.min(0.49, cfg.blockHighlightBorderWidth));
+        int b2R = cfg.blockHighlightBorderColor2R, b2G = cfg.blockHighlightBorderColor2G, b2B = cfg.blockHighlightBorderColor2B;
+        int b2A = cfg.blockHighlightBorderColor2Alpha;
+        float segLen = (float) Math.max(0.01, cfg.blockHighlightBorderStripeSegmentLength);
+        // Phase is a segment-index offset, not a raw time value — scrolls exactly one stripe's worth
+        // per (segLen / speed) seconds regardless of how long or short each segment is configured.
+        float stripePhase = cfg.blockHighlightBorderStripeAnimated
+            ? (float) ((nowSeconds * cfg.blockHighlightBorderStripeSpeed) / segLen) : 0f;
+
+        boolean fillRgb = cfg.blockHighlightRgbMode;
+        double fillRgbSpeed = cfg.blockHighlightRgbSpeed;
+        boolean borderRgb = cfg.blockHighlightBorderRgbMode;
+        double borderRgbSpeed = cfg.blockHighlightBorderRgbSpeed;
+        // RGB Mode or Border Color Cycle take precedence over Striped when either is also on — each
+        // is already its own distinct look, alternating Striped on top would just muddy them rather
+        // than combine cleanly.
+        boolean stripes = cfg.blockHighlightBorderStriped && !borderRgb && borderCycleColors == null;
+        boolean respectShape = cfg.blockHighlightRespectBlockShape;
 
         for (Target t : snapshot) {
+            int color = t.color();
+            if (cycleColors != null && !fillRgb) {
+                int n = cycleColors.size();
+                // Stable per-block phase offset derived from its position, so different blocks
+                // aren't all cycling in lockstep — a purely time-based color would look identical
+                // across every highlighted block at once otherwise.
+                double phase = (t.pos().hashCode() & 0xFFFF) / 65536.0;
+                double cyclePos = (nowSeconds / cycleSeconds + phase * n) % n;
+                if (cyclePos < 0) cyclePos += n;
+                int idx0 = (int) Math.floor(cyclePos) % n;
+                int idx1 = (idx0 + 1) % n;
+                double frac = cyclePos - Math.floor(cyclePos);
+                color = com.example.sbadditions.EspColor.lerpColor(cycleColors.get(idx0), cycleColors.get(idx1), frac);
+            }
+            // Alpha comes from the color itself now (per-pattern/per-cycle-color override, or the
+            // global Alpha slider baked in as the default when a token didn't specify its own) —
+            // no longer a single value applied uniformly to every target regardless of its color.
+            int a = (color >>> 24) & 0xFF, r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+            if (fillRgb) {
+                // Same per-position phase trick Color Cycle uses, applied to hue instead of a list
+                // index — every highlighted block gets its own point on the rainbow, animated at a
+                // shared speed rather than all flashing the same color in lockstep.
+                double phase = (t.pos().hashCode() & 0xFFFF) / 65536.0;
+                float hue = (float) frac1(nowSeconds * fillRgbSpeed + phase);
+                int rgb = java.awt.Color.HSBtoRGB(hue, 1f, 1f);
+                r = (rgb >> 16) & 0xFF; g = (rgb >> 8) & 0xFF; b = rgb & 0xFF;
+            }
+
+            int bR, bG, bB, bAThis = bA;
+            if (borderRgb) {
+                // RGB Mode is a blanket "everything rainbow" effect — takes precedence over
+                // everything else below, same as it does over the per-pattern FILL color above.
+                double phase = (t.pos().hashCode() & 0xFFFF) / 65536.0;
+                float hue = (float) frac1(nowSeconds * borderRgbSpeed + phase + 0.5); // offset from the fill's own hue so they don't just match
+                int rgb = java.awt.Color.HSBtoRGB(hue, 1f, 1f);
+                bR = (rgb >> 16) & 0xFF; bG = (rgb >> 8) & 0xFF; bB = rgb & 0xFF;
+            } else if (borderCycleColors != null) {
+                // Border Color Cycle — same per-position phase trick as the fill's Color Cycle,
+                // just with the border's own independent list/speed. Overrides a per-pattern outline
+                // color the same way the fill's Color Cycle already overrides a per-pattern fill
+                // color, for consistency between the two.
+                int n = borderCycleColors.size();
+                double phase = (t.pos().hashCode() & 0xFFFF) / 65536.0;
+                double cyclePos = (nowSeconds / borderCycleSeconds + phase * n) % n;
+                if (cyclePos < 0) cyclePos += n;
+                int idx0 = (int) Math.floor(cyclePos) % n;
+                int idx1 = (idx0 + 1) % n;
+                double frac = cyclePos - Math.floor(cyclePos);
+                int bc = com.example.sbadditions.EspColor.lerpColor(borderCycleColors.get(idx0), borderCycleColors.get(idx1), frac);
+                bAThis = (bc >>> 24) & 0xFF; bR = (bc >> 16) & 0xFF; bG = (bc >> 8) & 0xFF; bB = bc & 0xFF;
+            } else if (t.outlineColor() != null) {
+                // "Outlined" set mode — a pattern's own second color overrides the global Border
+                // Color (and its own alpha, if given, overrides Border Alpha too) just for blocks
+                // matching that pattern.
+                int oc = t.outlineColor();
+                bAThis = (oc >>> 24) & 0xFF; bR = (oc >> 16) & 0xFF; bG = (oc >> 8) & 0xFF; bB = oc & 0xFF;
+            } else {
+                bR = cfg.blockHighlightBorderColorR; bG = cfg.blockHighlightBorderColorG; bB = cfg.blockHighlightBorderColorB;
+            }
+
             float x = (float) (t.pos().getX() - cam.x);
             float y = (float) (t.pos().getY() - cam.y);
             float z = (float) (t.pos().getZ() - cam.z);
 
-            if (t.ny()) EspRenderer.quad(buf, entry, x,y,z, x+1,y,z, x+1,y,z+1, x,y,z+1, r,g,b,a);
-            if (t.py()) EspRenderer.quad(buf, entry, x,y+1,z, x+1,y+1,z, x+1,y+1,z+1, x,y+1,z+1, r,g,b,a);
-            if (t.nz()) EspRenderer.quad(buf, entry, x,y,z, x+1,y,z, x+1,y+1,z, x,y+1,z, r,g,b,a);
-            if (t.pz()) EspRenderer.quad(buf, entry, x,y,z+1, x+1,y,z+1, x+1,y+1,z+1, x,y+1,z+1, r,g,b,a);
-            if (t.nx()) EspRenderer.quad(buf, entry, x,y,z, x,y,z+1, x,y+1,z+1, x,y+1,z, r,g,b,a);
-            if (t.px()) EspRenderer.quad(buf, entry, x+1,y,z, x+1,y,z+1, x+1,y+1,z+1, x+1,y+1,z, r,g,b,a);
+            // Off by default: follows the block's own actual collision shape (a lever, hopper, bed,
+            // ...) instead of always assuming a full 1x1x1 cube. Exposure (which of the 6 directions
+            // to draw at all) still comes from the whole-block neighbour check computed during the
+            // scan — real per-sub-box occlusion within the shape would need re-checking geometry
+            // against the world at render time, every frame, for comparatively little visual benefit
+            // over reusing the already-correct whole-block gating.
+            List<Box> boxes = DEFAULT_BOX;
+            if (respectShape) {
+                var shape = mc.world.getBlockState(t.pos()).getOutlineShape(mc.world, t.pos());
+                if (!shape.isEmpty()) boxes = shape.getBoundingBoxes();
+            }
+
+            // Inflated a hair (see EspRenderer.EDGE_EPS) so the fill never sits at the exact same
+            // depth as the real block face behind it — otherwise this depth-tested pass z-fights
+            // against the world's own geometry and flickers.
+            float eps = EspRenderer.EDGE_EPS;
+            for (Box box : boxes) {
+                float x0 = x + (float) box.minX - eps, y0 = y + (float) box.minY - eps, z0 = z + (float) box.minZ - eps;
+                float x1 = x + (float) box.maxX + eps, y1 = y + (float) box.maxY + eps, z1 = z + (float) box.maxZ + eps;
+
+                if (t.ny()) drawFace(buf, entry, x0,y0,z0, x1,y0,z0, x1,y0,z1, x0,y0,z1, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+                if (t.py()) drawFace(buf, entry, x0,y1,z0, x1,y1,z0, x1,y1,z1, x0,y1,z1, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+                if (t.nz()) drawFace(buf, entry, x0,y0,z0, x1,y0,z0, x1,y1,z0, x0,y1,z0, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+                if (t.pz()) drawFace(buf, entry, x0,y0,z1, x1,y0,z1, x1,y1,z1, x0,y1,z1, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+                if (t.nx()) drawFace(buf, entry, x0,y0,z0, x0,y0,z1, x0,y1,z1, x0,y1,z0, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+                if (t.px()) drawFace(buf, entry, x1,y0,z0, x1,y0,z1, x1,y1,z1, x1,y1,z0, r,g,b,a, border, bR,bG,bB,bAThis, bw, stripes, b2R,b2G,b2B,b2A, segLen, stripePhase);
+            }
         }
 
-        consumers.draw(EspRenderer.highlightLayer());
+        consumers.draw(layer);
+    }
+
+    /** Draws one face either as a single plain fill quad (border off — the common case, zero extra
+     *  cost), or as an inset fill quad plus 4 border strip quads forming a frame around it. Works for
+     *  any axis-aligned quad regardless of which of the 6 cube faces it is: since c0/c2 and c1/c3 are
+     *  each a rectangle's diagonal pair, lerping one corner toward its diagonal opposite by the border
+     *  fraction gives exactly the correspondingly-inset corner — no per-direction special-casing
+     *  needed. Each border strip is either one solid quad, or (stripes on) subdivided into alternating
+     *  segments along its length — same corner-lerp trick applied along the strip's own long edge. */
+    private static void drawFace(VertexConsumer buf, MatrixStack.Entry entry,
+            float x0, float y0, float z0, float x1, float y1, float z1,
+            float x2, float y2, float z2, float x3, float y3, float z3,
+            int fillR, int fillG, int fillB, int fillA,
+            boolean border, int outR, int outG, int outB, int outA, float bw,
+            boolean stripes, int out2R, int out2G, int out2B, int out2A, float segLen, float phase) {
+        if (!border) {
+            EspRenderer.quad(buf, entry, x0,y0,z0, x1,y1,z1, x2,y2,z2, x3,y3,z3, fillR,fillG,fillB,fillA);
+            return;
+        }
+        float ix0 = lerp(x0,x2,bw), iy0 = lerp(y0,y2,bw), iz0 = lerp(z0,z2,bw);
+        float ix1 = lerp(x1,x3,bw), iy1 = lerp(y1,y3,bw), iz1 = lerp(z1,z3,bw);
+        float ix2 = lerp(x2,x0,bw), iy2 = lerp(y2,y0,bw), iz2 = lerp(z2,z0,bw);
+        float ix3 = lerp(x3,x1,bw), iy3 = lerp(y3,y1,bw), iz3 = lerp(z3,z1,bw);
+
+        if (stripes) {
+            drawStripedStrip(buf, entry, x0,y0,z0, x1,y1,z1, ix1,iy1,iz1, ix0,iy0,iz0, outR,outG,outB,outA, out2R,out2G,out2B,out2A, segLen, phase);
+            drawStripedStrip(buf, entry, x1,y1,z1, x2,y2,z2, ix2,iy2,iz2, ix1,iy1,iz1, outR,outG,outB,outA, out2R,out2G,out2B,out2A, segLen, phase);
+            drawStripedStrip(buf, entry, x2,y2,z2, x3,y3,z3, ix3,iy3,iz3, ix2,iy2,iz2, outR,outG,outB,outA, out2R,out2G,out2B,out2A, segLen, phase);
+            drawStripedStrip(buf, entry, x3,y3,z3, x0,y0,z0, ix0,iy0,iz0, ix3,iy3,iz3, outR,outG,outB,outA, out2R,out2G,out2B,out2A, segLen, phase);
+        } else {
+            EspRenderer.quad(buf, entry, x0,y0,z0, x1,y1,z1, ix1,iy1,iz1, ix0,iy0,iz0, outR,outG,outB,outA);
+            EspRenderer.quad(buf, entry, x1,y1,z1, x2,y2,z2, ix2,iy2,iz2, ix1,iy1,iz1, outR,outG,outB,outA);
+            EspRenderer.quad(buf, entry, x2,y2,z2, x3,y3,z3, ix3,iy3,iz3, ix2,iy2,iz2, outR,outG,outB,outA);
+            EspRenderer.quad(buf, entry, x3,y3,z3, x0,y0,z0, ix0,iy0,iz0, ix3,iy3,iz3, outR,outG,outB,outA);
+        }
+
+        EspRenderer.quad(buf, entry, ix0,iy0,iz0, ix1,iy1,iz1, ix2,iy2,iz2, ix3,iy3,iz3, fillR,fillG,fillB,fillA);
+    }
+
+    /** One border strip (outerA->outerB is the strip's long outer edge, innerA/innerB the matching
+     *  inset edge) subdivided along its length into alternating-color segments — caution-tape style.
+     *  {@code phase} is a segment-index offset (not raw time), so scrolling stays a consistent speed
+     *  regardless of segment length; it's simply 0 for a static (non-animated, e.g. Mesh Mode) strip. */
+    private static void drawStripedStrip(VertexConsumer buf, MatrixStack.Entry entry,
+            float oaX, float oaY, float oaZ, float obX, float obY, float obZ,
+            float ibX, float ibY, float ibZ, float iaX, float iaY, float iaZ,
+            int color1R, int color1G, int color1B, int color1A,
+            int color2R, int color2G, int color2B, int color2A,
+            float segLen, float phase) {
+        float dx = obX - oaX, dy = obY - oaY, dz = obZ - oaZ;
+        float len = (float) Math.sqrt(dx*dx + dy*dy + dz*dz);
+        int segments = Math.max(1, Math.round(len / segLen));
+        for (int i = 0; i < segments; i++) {
+            float t0 = (float) i / segments, t1 = (float) (i + 1) / segments;
+            float p0oX = lerp(oaX,obX,t0), p0oY = lerp(oaY,obY,t0), p0oZ = lerp(oaZ,obZ,t0);
+            float p1oX = lerp(oaX,obX,t1), p1oY = lerp(oaY,obY,t1), p1oZ = lerp(oaZ,obZ,t1);
+            float p0iX = lerp(iaX,ibX,t0), p0iY = lerp(iaY,ibY,t0), p0iZ = lerp(iaZ,ibZ,t0);
+            float p1iX = lerp(iaX,ibX,t1), p1iY = lerp(iaY,ibY,t1), p1iZ = lerp(iaZ,ibZ,t1);
+            boolean colorOne = Math.floorMod(i + Math.round(phase), 2) == 0;
+            int r = colorOne ? color1R : color2R, g = colorOne ? color1G : color2G;
+            int b = colorOne ? color1B : color2B, a = colorOne ? color1A : color2A;
+            EspRenderer.quad(buf, entry, p0oX,p0oY,p0oZ, p1oX,p1oY,p1oZ, p1iX,p1iY,p1iZ, p0iX,p0iY,p0iZ, r,g,b,a);
+        }
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /** Fractional part of {@code v}, always in [0, 1) regardless of sign — used for wrapping the
+     *  RGB Mode hue, where plain {@code % 1.0} could otherwise return a negative result. */
+    private static double frac1(double v) {
+        double f = v % 1.0;
+        return f < 0 ? f + 1.0 : f;
     }
 }

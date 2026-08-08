@@ -30,7 +30,13 @@ import java.util.List;
  */
 public class MobHitbox {
 
-    private record Target(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double distSq) {}
+    // color is packed ARGB (alpha high byte) — either the global Color/Alpha, or a per-pattern
+    // override from a "pattern [color]" syntax entry (see matchedColor).
+    private record Target(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double distSq, int color) {}
+
+    /** One Patterns entry: entity pattern + its resolved color (the global Color, or a per-pattern
+     *  override from a "pattern [color]" syntax line — see EspColor.parseColorTokenARGB). */
+    private record EntityPattern(String pattern, Integer color) {}
 
     private static volatile List<Target> targets = List.of();
     private static KeyBinding toggleKey;
@@ -64,7 +70,26 @@ public class MobHitbox {
         if (!cfg.mobHitboxEnabled || cfg.mobHitboxPatterns.isEmpty()) { targets = List.of(); return; }
 
         double rangeSq = cfg.mobHitboxRange * cfg.mobHitboxRange;
-        List<String> patterns = cfg.mobHitboxPatterns;
+        int defaultColor = (cfg.mobHitboxColorA << 24) | (cfg.mobHitboxColorR << 16) | (cfg.mobHitboxColorG << 8) | cfg.mobHitboxColorB;
+        // "pattern [color]" per entry — a trailing token that parses as a color overrides the
+        // global Color/Alpha just for entities matching that specific pattern, same syntax and
+        // parsing as Block Highlight's Blocks list.
+        List<EntityPattern> patterns = new ArrayList<>(cfg.mobHitboxPatterns.size());
+        for (String raw : cfg.mobHitboxPatterns) {
+            if (raw == null || raw.isBlank()) continue;
+            String trimmed = raw.trim();
+            String[] parts = trimmed.split("\\s+");
+            String pattern = trimmed;
+            Integer color = null;
+            if (parts.length >= 2) {
+                Integer parsed = com.example.sbadditions.EspColor.parseColorTokenARGB(parts[parts.length - 1], cfg.mobHitboxColorA);
+                if (parsed != null) {
+                    color = parsed;
+                    pattern = trimmed.substring(0, trimmed.lastIndexOf(parts[parts.length - 1])).trim();
+                }
+            }
+            patterns.add(new EntityPattern(pattern, color));
+        }
         List<Target> found = new ArrayList<>();
 
         // Same nearby-nametag fallback Mob ESP uses in the SSBUX sibling project — SkyBlock mobs
@@ -95,15 +120,16 @@ public class MobHitbox {
                 break;
             }
 
-            for (String pattern : patterns) {
-                if (pattern == null || pattern.isBlank()) continue;
-                String p = pattern.toLowerCase().replace('_', ' ');
+            for (EntityPattern ep : patterns) {
+                if (ep.pattern().isBlank()) continue;
+                String p = ep.pattern().toLowerCase().replace('_', ' ');
                 boolean matched = cfg.mobHitboxExactMatch
                     ? (typeName.equals(p) || displayName.equals(p) || customName.equals(p) || nearbyName.equals(p))
                     : (typeName.contains(p) || displayName.contains(p) || customName.contains(p) || nearbyName.contains(p));
                 if (matched) {
                     Box bb = entity.getBoundingBox();
-                    found.add(new Target(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, distSq));
+                    int color = ep.color() != null ? ep.color() : defaultColor;
+                    found.add(new Target(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, distSq, color));
                     break;
                 }
             }
@@ -136,16 +162,24 @@ public class MobHitbox {
         MatrixStack.Entry entry = matrices.peek();
         VertexConsumer buf = consumers.getBuffer(EspRenderer.highlightLayer());
 
-        int r = cfg.mobHitboxColorR, g = cfg.mobHitboxColorG, b = cfg.mobHitboxColorB, a = cfg.mobHitboxColorA;
         float lw = cfg.mobHitboxLineWidth;
+        boolean fill = cfg.mobHitboxFillEnabled;
+        int fillA = cfg.mobHitboxFillAlpha;
 
         for (Target t : snapshot) {
+            // Per-target color already resolved in onTick (global Color/Alpha, or a per-pattern
+            // override) — the fill reuses its RGB but keeps its OWN Fill Alpha regardless, same as
+            // Block Highlight keeps Border Alpha independent of the fill's own alpha.
+            int color = t.color();
+            int a = (color >>> 24) & 0xFF, r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+
             float x = (float) (t.minX() - cam.x);
             float y = (float) (t.minY() - cam.y);
             float z = (float) (t.minZ() - cam.z);
             float w = (float) (t.maxX() - t.minX());
             float h = (float) (t.maxY() - t.minY());
             float d = (float) (t.maxZ() - t.minZ());
+            if (fill) EspRenderer.boxFaces(buf, entry, x, y, z, w, h, d, r, g, b, fillA);
             EspRenderer.box(buf, entry, x, y, z, w, h, d, r, g, b, a, lw);
         }
 

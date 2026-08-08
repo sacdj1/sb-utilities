@@ -1,5 +1,6 @@
 package com.example.sbadditions.modules;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import net.minecraft.client.gl.RenderPipelines;
@@ -15,6 +16,12 @@ import net.minecraft.util.Identifier;
  *  silently drop that attribute and collapse every configured width down to hairline. */
 final class EspRenderer {
     private EspRenderer() {}
+
+    /** Outward inflation applied to drawn box corners so they never sit exactly on the real block/
+     *  entity surface's depth — avoids z-fighting flicker when the geometry is depth-tested (see
+     *  Block Highlight and Mob Hitbox, both of which draw through highlightLayer()). Small enough
+     *  (1.5mm) to be visually imperceptible. */
+    static final float EDGE_EPS = 0.0015f;
 
     private static final RenderPipeline ESP_QUAD_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
         .withLocation(Identifier.of("sb-additions", "pipeline/esp_quads"))
@@ -44,6 +51,25 @@ final class EspRenderer {
             .build()
     );
 
+    // Same depth-tested behavior as HIGHLIGHT_QUAD_PIPELINE above, but blended with
+    // BlendFunction.OVERLAY instead of plain alpha translucency — reads more like a tint on the
+    // block's actual rendered color than a flat colored fill sitting on top of it. Still just extra
+    // geometry submitted through the same WorldRenderEvents hook everything else here uses — no
+    // chunk-mesh integration, so this is unaffected by Sodium replacing vanilla's own chunk
+    // renderer (unlike a true "baked into the block's texture" overlay would be).
+    private static final RenderPipeline TINT_QUAD_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
+        .withLocation(Identifier.of("sb-additions", "pipeline/tint_quads"))
+        .withCull(false)
+        .withBlend(BlendFunction.OVERLAY)
+        .build();
+    private static final RenderLayer TINT_QUADS = RenderLayer.of(
+        "sb_additions_tint_quads",
+        RenderSetup.builder(TINT_QUAD_PIPELINE)
+            .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
+            .translucent()
+            .build()
+    );
+
     static RenderLayer linesLayer() {
         return ESP_QUADS;
     }
@@ -53,21 +79,48 @@ final class EspRenderer {
         return HIGHLIGHT_QUADS;
     }
 
+    /** Depth-tested, same as highlightLayer(), but blended as a tint on the block's own rendered
+     *  color instead of a flat fill on top of it — see TINT_QUAD_PIPELINE above. */
+    static RenderLayer tintLayer() {
+        return TINT_QUADS;
+    }
+
     static void box(VertexConsumer buf, MatrixStack.Entry entry,
                     float x, float y, float z, float w, float h, float d,
                     int r, int g, int b, int a, float lw) {
-        line(buf, entry, x,   y,   z,   x+w, y,   z,   r,g,b,a,lw);
-        line(buf, entry, x+w, y,   z,   x+w, y,   z+d, r,g,b,a,lw);
-        line(buf, entry, x+w, y,   z+d, x,   y,   z+d, r,g,b,a,lw);
-        line(buf, entry, x,   y,   z+d, x,   y,   z,   r,g,b,a,lw);
-        line(buf, entry, x,   y+h, z,   x+w, y+h, z,   r,g,b,a,lw);
-        line(buf, entry, x+w, y+h, z,   x+w, y+h, z+d, r,g,b,a,lw);
-        line(buf, entry, x+w, y+h, z+d, x,   y+h, z+d, r,g,b,a,lw);
-        line(buf, entry, x,   y+h, z+d, x,   y+h, z,   r,g,b,a,lw);
-        line(buf, entry, x,   y,   z,   x,   y+h, z,   r,g,b,a,lw);
-        line(buf, entry, x+w, y,   z,   x+w, y+h, z,   r,g,b,a,lw);
-        line(buf, entry, x+w, y,   z+d, x+w, y+h, z+d, r,g,b,a,lw);
-        line(buf, entry, x,   y,   z+d, x,   y+h, z+d, r,g,b,a,lw);
+        // Inflated a hair (see EDGE_EPS) so this never sits at the exact same depth as whatever the
+        // box is drawn flush against — otherwise a depth-tested pass (Block Highlight, Mob Hitbox)
+        // z-fights against it and flickers.
+        float x0 = x - EDGE_EPS, y0 = y - EDGE_EPS, z0 = z - EDGE_EPS;
+        float x1 = x + w + EDGE_EPS, y1 = y + h + EDGE_EPS, z1 = z + d + EDGE_EPS;
+        line(buf, entry, x0, y0, z0, x1, y0, z0, r,g,b,a,lw);
+        line(buf, entry, x1, y0, z0, x1, y0, z1, r,g,b,a,lw);
+        line(buf, entry, x1, y0, z1, x0, y0, z1, r,g,b,a,lw);
+        line(buf, entry, x0, y0, z1, x0, y0, z0, r,g,b,a,lw);
+        line(buf, entry, x0, y1, z0, x1, y1, z0, r,g,b,a,lw);
+        line(buf, entry, x1, y1, z0, x1, y1, z1, r,g,b,a,lw);
+        line(buf, entry, x1, y1, z1, x0, y1, z1, r,g,b,a,lw);
+        line(buf, entry, x0, y1, z1, x0, y1, z0, r,g,b,a,lw);
+        line(buf, entry, x0, y0, z0, x0, y1, z0, r,g,b,a,lw);
+        line(buf, entry, x1, y0, z0, x1, y1, z0, r,g,b,a,lw);
+        line(buf, entry, x1, y0, z1, x1, y1, z1, r,g,b,a,lw);
+        line(buf, entry, x0, y0, z1, x0, y1, z1, r,g,b,a,lw);
+    }
+
+    /** Same box as {@link #box}, but a semi-transparent filled quad on each of the 6 faces instead
+     *  of wireframe edges — meant to be drawn ALONGSIDE box(), not instead of it, typically at a much
+     *  lower alpha so the wireframe still reads as the crisp edge on top of a soft fill. */
+    static void boxFaces(VertexConsumer buf, MatrixStack.Entry entry,
+                    float x, float y, float z, float w, float h, float d,
+                    int r, int g, int b, int a) {
+        float x0 = x - EDGE_EPS, y0 = y - EDGE_EPS, z0 = z - EDGE_EPS;
+        float x1 = x + w + EDGE_EPS, y1 = y + h + EDGE_EPS, z1 = z + d + EDGE_EPS;
+        quad(buf, entry, x0,y0,z0, x1,y0,z0, x1,y0,z1, x0,y0,z1, r,g,b,a); // bottom
+        quad(buf, entry, x0,y1,z0, x1,y1,z0, x1,y1,z1, x0,y1,z1, r,g,b,a); // top
+        quad(buf, entry, x0,y0,z0, x1,y0,z0, x1,y1,z0, x0,y1,z0, r,g,b,a); // north
+        quad(buf, entry, x0,y0,z1, x1,y0,z1, x1,y1,z1, x0,y1,z1, r,g,b,a); // south
+        quad(buf, entry, x0,y0,z0, x0,y0,z1, x0,y1,z1, x0,y1,z0, r,g,b,a); // west
+        quad(buf, entry, x1,y0,z0, x1,y0,z1, x1,y1,z1, x1,y1,z0, r,g,b,a); // east
     }
 
     static void line(VertexConsumer buf, MatrixStack.Entry entry,

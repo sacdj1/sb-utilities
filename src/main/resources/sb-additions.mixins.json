@@ -8,6 +8,7 @@
     "ClientPlayerInteractionManagerMixin",
     "InvisiblePlayerLabelMixin",
     "TeleportGuardMixin",
+    "TooltipScrollMixin",
     "WeakHitSoundMixin"
   ],
   "injectors": {

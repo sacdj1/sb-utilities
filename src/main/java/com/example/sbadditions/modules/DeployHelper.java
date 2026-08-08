@@ -24,10 +24,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Deploy Helper — tracks the same "how long until item X's effect runs out" timer Auto Deploy
- * uses, but never touches your hotbar or uses/places anything itself. Just a sound + countdown
- * HUD reminding you it's time to redeploy it yourself. A real use (by you) resyncs the timer to
- * that moment, same as Auto Deploy — this class only ever watches and reminds, it never acts.
+ * Deploy Helper — tracks "how long until item X's effect runs out" for items like the Mithril
+ * Lantern or Healing Wand, but never touches your hotbar or uses/places anything itself. Just a
+ * sound + countdown HUD reminding you it's time to redeploy it yourself. A real use (by you)
+ * resyncs the timer to that moment — this class only ever watches and reminds, it never acts.
  */
 public class DeployHelper {
 
@@ -84,7 +84,17 @@ public class DeployHelper {
             return null;
         }
         if (parts.length >= 3) {
-            try { bufferSec = Double.parseDouble(parts[2]); } catch (NumberFormatException ignored) {}
+            String buf = parts[2];
+            if (buf.length() > 1 && (buf.endsWith("t") || buf.endsWith("T"))) {
+                // "Nt" form — buffer given directly in ticks (20/sec) instead of seconds, for
+                // anyone who'd rather reason in ticks. Same feature/syntax as Auto Deploy's buffer
+                // field in SSBUX — ported over since it's a pure convenience with nothing
+                // automation-related about it. Stored as bufferSec either way once converted, so
+                // everything downstream (countdown display, trigger timing) is unaffected.
+                try { bufferSec = Double.parseDouble(buf.substring(0, buf.length() - 1)) / 20.0; } catch (NumberFormatException ignored) {}
+            } else {
+                try { bufferSec = Double.parseDouble(buf); } catch (NumberFormatException ignored) {}
+            }
         }
         return new Rule(raw, pattern, durationSec, bufferSec);
     }
@@ -118,9 +128,9 @@ public class DeployHelper {
             lastToggleState = cfg.deployHelperEnabled;
         }
 
-        // Server-swap detection — same real-signal technique AutoDeploy uses (Minecraft's own
-        // level-loading screen closing). A timer tracked on the island you just left is stale the
-        // moment you arrive somewhere new, same reasoning as Auto Deploy.
+        // Server-swap detection via a real signal (Minecraft's own level-loading screen closing,
+        // not a heuristic) — a timer tracked on the island you just left is stale the moment you
+        // arrive somewhere new, since each island is a genuinely separate backend server.
         boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow && cfg.deployHelperResetTimerOnIslandChange) {
             serverSwapPendingAtTick = tickCounter + Math.max(0, cfg.deployHelperServerSwapDelayTicks);
