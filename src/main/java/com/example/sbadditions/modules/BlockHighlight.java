@@ -3,7 +3,7 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.EspColor;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
@@ -58,7 +58,7 @@ public class BlockHighlight {
     // the fallback for the rare block whose outline shape is genuinely empty.
     private static final List<Box> DEFAULT_BOX = List.of(new Box(0, 0, 0, 1, 1, 1));
 
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
     private static volatile List<Target> targets = new ArrayList<>();
     private static volatile List<Target> pendingTargets = null;
     private static Thread scanThread = null;
@@ -81,11 +81,11 @@ public class BlockHighlight {
     private static List<Target> lastMeshSourceTargets = null;
 
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.block-highlight",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_2,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlight::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(BlockHighlight::onRender);
@@ -136,7 +136,7 @@ public class BlockHighlight {
      *  for it (SkyBlock's server-authoritative mining with custom speed/hardness can lag that
      *  client-predicted event). Lazy copy-on-write: only allocates a new list when something actually
      *  needs removing. */
-    private static void pruneMinedBlocks(net.minecraft.world.World world, List<BlockPattern> patterns) {
+    private static void pruneMinedBlocks(net.minecraft.world.level.Level world, List<BlockPattern> patterns) {
         List<Target> current = targets;
         List<Target> filtered = null;
         for (int i = 0; i < current.size(); i++) {
@@ -235,11 +235,11 @@ public class BlockHighlight {
      *  actually leave air behind at all (certain ore veins get replaced with plain stone, bedrock-
      *  looking filler, etc. instead of a true air gap), so an air-only check missed those entirely
      *  and left a highlight glued to a block that had already changed into something unmatched. */
-    private static boolean stillMatches(net.minecraft.world.World world, BlockPos pos, List<BlockPattern> patterns) {
+    private static boolean stillMatches(net.minecraft.world.level.Level world, BlockPos pos, List<BlockPattern> patterns) {
         BlockState state = world.getBlockState(pos);
         if (state.isAir()) return false;
         Block b = state.getBlock();
-        String id = net.minecraft.registry.Registries.BLOCK.getId(b).toString();
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b).toString();
         String name = b.getName().getString().toLowerCase();
         for (BlockPattern bp : patterns) {
             if (bp.pattern().isBlank()) continue;
@@ -264,7 +264,7 @@ public class BlockHighlight {
         List<Target> ready = pendingTargets;
         if (ready != null) {
             if (cfg.blockHighlightRemoveMinedBlocks && mc.world != null) {
-                net.minecraft.world.World w = mc.world;
+                net.minecraft.world.level.Level w = mc.world;
                 List<BlockPattern> revalidatePatterns = buildPatterns(cfg);
                 List<Target> revalidated = new ArrayList<>(ready.size());
                 for (Target t : ready) if (stillMatches(w, t.pos(), revalidatePatterns)) revalidated.add(t);
@@ -301,7 +301,7 @@ public class BlockHighlight {
         final int r = cfg.blockHighlightUnlimitedScanRadius
             ? mc.options.getClampedViewDistance() * 16
             : cfg.blockHighlightScanRadius;
-        final net.minecraft.world.World world = mc.world;
+        final net.minecraft.world.level.Level world = mc.world;
         final int defaultColor = (cfg.blockHighlightAlpha << 24) | (cfg.blockHighlightColorR << 16) | (cfg.blockHighlightColorG << 8) | cfg.blockHighlightColorB;
 
         // Coarse "can't possibly be visible" pre-filter: skip positions well outside the player's
@@ -362,7 +362,7 @@ public class BlockHighlight {
                                 cached = blockMatchCache.get(b);
                             } else {
                                 cached = null; // stays null if nothing below matches — a real "no match" now
-                                String id = net.minecraft.registry.Registries.BLOCK.getId(b).toString();
+                                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b).toString();
                                 String name = b.getName().getString().toLowerCase();
                                 for (BlockPattern bp : patterns) {
                                     if (bp.pattern().isBlank()) continue;
@@ -413,7 +413,7 @@ public class BlockHighlight {
      *  instead of only bare air — a plain air-only check was over-culling faces that are clearly
      *  visible in-game. Faces against a genuinely solid neighbour (matched or not) still stay
      *  hidden, same as before. */
-    private static boolean isExposedThrough(net.minecraft.world.World world, BlockPos pos) {
+    private static boolean isExposedThrough(net.minecraft.world.level.Level world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         return !state.isOpaqueFullCube();
     }
@@ -430,9 +430,9 @@ public class BlockHighlight {
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
         Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
 
-        MatrixStack matrices = new MatrixStack();
-        MatrixStack.Entry entry = matrices.peek();
-        net.minecraft.client.render.RenderLayer layer = cfg.blockHighlightTintMode
+        PoseStack matrices = new PoseStack();
+        PoseStack.Pose entry = matrices.peek();
+        net.minecraft.client.renderer.rendertype.RenderType layer = cfg.blockHighlightTintMode
             ? EspRenderer.tintLayer() : EspRenderer.highlightLayer();
         VertexConsumer buf = consumers.getBuffer(layer);
 
@@ -590,7 +590,7 @@ public class BlockHighlight {
      *  fraction gives exactly the correspondingly-inset corner — no per-direction special-casing
      *  needed. Each border strip is either one solid quad, or (stripes on) subdivided into alternating
      *  segments along its length — same corner-lerp trick applied along the strip's own long edge. */
-    private static void drawFace(VertexConsumer buf, MatrixStack.Entry entry,
+    private static void drawFace(VertexConsumer buf, PoseStack.Pose entry,
             float x0, float y0, float z0, float x1, float y1, float z1,
             float x2, float y2, float z2, float x3, float y3, float z3,
             int fillR, int fillG, int fillB, int fillA,
@@ -624,7 +624,7 @@ public class BlockHighlight {
      *  inset edge) subdivided along its length into alternating-color segments — caution-tape style.
      *  {@code phase} is a segment-index offset (not raw time), so scrolling stays a consistent speed
      *  regardless of segment length; it's simply 0 for a static (non-animated, e.g. Mesh Mode) strip. */
-    private static void drawStripedStrip(VertexConsumer buf, MatrixStack.Entry entry,
+    private static void drawStripedStrip(VertexConsumer buf, PoseStack.Pose entry,
             float oaX, float oaY, float oaZ, float obX, float obY, float obZ,
             float ibX, float ibY, float ibZ, float iaX, float iaY, float iaZ,
             int color1R, int color1G, int color1B, int color1A,

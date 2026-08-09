@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.DrawContext;
@@ -45,15 +45,15 @@ public class CreeperWarning {
     private static final Set<UUID> warned = new HashSet<>();
     private static final Map<UUID, Integer> facingStreak = new HashMap<>();
     private static volatile List<Entity> nearby = List.of();
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
 
     @SuppressWarnings("deprecation")
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.creeper-warning",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_4,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(CreeperWarning::onTick);
         HudRenderCallback.EVENT.register(CreeperWarning::onHudRender);

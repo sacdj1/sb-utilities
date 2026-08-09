@@ -41,7 +41,7 @@ public class KillTracker {
 
     public static void init() {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (!(world instanceof net.minecraft.client.world.ClientWorld clientWorld)) return ActionResult.PASS;
+            if (!(world instanceof net.minecraft.client.multiplayer.ClientLevel clientWorld)) return ActionResult.PASS;
             if (matchingKey(entity, clientWorld) != null) recentlyAttacked.put(entity.getUuid(), tickCounter);
             return ActionResult.PASS;
         });
@@ -75,7 +75,7 @@ public class KillTracker {
      *  often carry their visible name on a separate invisible ArmorStand) containing the goal's mob
      *  pattern. Returns the full stat key (e.g. "kill_zombie"), not just the pattern, since that's
      *  what statCounters is actually keyed by. */
-    private static String matchingKey(Entity entity, net.minecraft.client.world.ClientWorld world) {
+    private static String matchingKey(Entity entity, net.minecraft.client.multiplayer.ClientLevel world) {
         List<String> keys = new java.util.ArrayList<>();
         for (String raw : SBAdditionsConfig.INSTANCE.statGoals) {
             if (raw == null || raw.isBlank()) continue;

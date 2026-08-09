@@ -85,7 +85,7 @@ public class AlertSound {
         if (!overrideVolume) {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc.world != null) {
-                mc.world.playSoundClient(x, y, z, fallbackVanillaSound, net.minecraft.sound.SoundCategory.PLAYERS,
+                mc.world.playSoundClient(x, y, z, fallbackVanillaSound, net.minecraft.sounds.SoundSource.PLAYERS,
                     volumePercent / 100f, 1.0f, true);
                 return;
             }
@@ -103,7 +103,7 @@ public class AlertSound {
         double dx = x - mc.player.getX();
         double dz = z - mc.player.getZ();
         double yawToTarget = Math.toDegrees(Math.atan2(-dx, dz));
-        double relativeYaw = net.minecraft.util.math.MathHelper.wrapDegrees(yawToTarget - mc.player.getYaw());
+        double relativeYaw = net.minecraft.util.Mth.wrapDegrees(yawToTarget - mc.player.getYaw());
         return Math.max(-1.0, Math.min(1.0, relativeYaw / 90.0));
     }
 
@@ -252,7 +252,7 @@ public class AlertSound {
         MinecraftClient mc = MinecraftClient.getInstance();
         WeightedSoundSet set = mc.getSoundManager().get(eventId);
         if (set == null) throw new java.io.IOException("no sound registered for " + eventId);
-        Sound sound = set.getSound(net.minecraft.util.math.random.Random.create());
+        Sound sound = set.getSound(net.minecraft.util.RandomSource.create());
         Identifier resourcePath = Sound.FINDER.toResourcePath(sound.getLocation());
         byte[] oggBytes;
         try (java.io.InputStream in = mc.getResourceManager().open(resourcePath)) {

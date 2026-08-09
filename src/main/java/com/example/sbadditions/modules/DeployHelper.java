@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.DrawContext;
@@ -33,7 +33,7 @@ public class DeployHelper {
 
     private record Rule(String raw, String pattern, double durationSec, double bufferSec) {}
 
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
 
     /** Ticks (since this class loaded) each rule string was last used, real only — this class never
      *  "uses" anything itself. */
@@ -61,11 +61,11 @@ public class DeployHelper {
     private static double  dragOffsetY = 0;
 
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.deploy-helper",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_3,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(DeployHelper::onTick);
         HudRenderCallback.EVENT.register(DeployHelper::render);
@@ -131,7 +131,7 @@ public class DeployHelper {
         // Server-swap detection via a real signal (Minecraft's own level-loading screen closing,
         // not a heuristic) — a timer tracked on the island you just left is stale the moment you
         // arrive somewhere new, since each island is a genuinely separate backend server.
-        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow && cfg.deployHelperResetTimerOnIslandChange) {
             serverSwapPendingAtTick = tickCounter + Math.max(0, cfg.deployHelperServerSwapDelayTicks);
         }

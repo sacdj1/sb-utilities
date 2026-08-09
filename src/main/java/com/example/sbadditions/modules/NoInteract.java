@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -22,23 +22,23 @@ import java.util.List;
 
 public class NoInteract {
 
-    private static KeyBinding breakToggleKey;
-    private static KeyBinding interactToggleKey;
+    private static KeyMapping breakToggleKey;
+    private static KeyMapping interactToggleKey;
 
     @SuppressWarnings("deprecation")
     public static void init() {
-        breakToggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        breakToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.no-break",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_WORLD_2,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
 
-        interactToggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        interactToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.no-interact",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_8,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -65,7 +65,7 @@ public class NoInteract {
             if (!world.isClient()) return ActionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noBreakEnabled) return ActionResult.PASS;
-            net.minecraft.block.Block blk = world.getBlockState(pos).getBlock();
+            net.minecraft.world.level.block.Block blk = world.getBlockState(pos).getBlock();
             String blockId   = Registries.BLOCK.getId(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
             if (isBreakActive(MinecraftClient.getInstance(), cfg) && shouldBreakBlock(blockId, blockName, cfg))
@@ -80,7 +80,7 @@ public class NoInteract {
             if (!cfg.noBreakEnabled) return;
             if (mc.player == null || mc.world == null || !mc.options.attackKey.isPressed()) return;
             if (mc.crosshairTarget instanceof BlockHitResult bhr) {
-                net.minecraft.block.Block blk = mc.world.getBlockState(bhr.getBlockPos()).getBlock();
+                net.minecraft.world.level.block.Block blk = mc.world.getBlockState(bhr.getBlockPos()).getBlock();
                 String blockId   = Registries.BLOCK.getId(blk).toString();
                 String blockName = blk.getName().getString().toLowerCase();
                 boolean block = (isBreakActive(mc, cfg) && shouldBreakBlock(blockId, blockName, cfg))
@@ -94,7 +94,7 @@ public class NoInteract {
             if (!world.isClient()) return ActionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noInteractEnabled) return ActionResult.PASS;
-            net.minecraft.block.Block blk = world.getBlockState(hitResult.getBlockPos()).getBlock();
+            net.minecraft.world.level.block.Block blk = world.getBlockState(hitResult.getBlockPos()).getBlock();
             String blockId   = Registries.BLOCK.getId(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
             if (matchesRule(blockId, blockName, player.getMainHandStack(), cfg.noInteractRules))

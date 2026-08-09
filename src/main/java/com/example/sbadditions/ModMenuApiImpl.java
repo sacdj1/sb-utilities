@@ -33,7 +33,7 @@ public class ModMenuApiImpl implements ModMenuApi {
                         String toImport = pendingImportText;
                         pendingImportText = "";
                         String err = SBAdditionsConfig.importJson(toImport);
-                        var mc = net.minecraft.client.MinecraftClient.getInstance();
+                        var mc = net.minecraft.client.Minecraft.getInstance();
                         if (mc.player != null) {
                             mc.player.sendMessage(Text.literal(err != null
                                 ? "[Config] Import failed: " + err

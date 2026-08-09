@@ -79,7 +79,7 @@ public class Commands {
      *  is public and mutable, and getCategorizedEntries() preserves insertion order — so the index
      *  can be found by matching the label text after the screen is already built. */
     private static void openModMenu(String categoryLabel) {
-        var mc = net.minecraft.client.MinecraftClient.getInstance();
+        var mc = net.minecraft.client.Minecraft.getInstance();
         var screen = new ModMenuApiImpl().getModConfigScreenFactory().create(mc.currentScreen);
         if (categoryLabel != null && screen instanceof me.shedaniel.clothconfig2.gui.AbstractConfigScreen configScreen) {
             int index = 0;
@@ -643,7 +643,7 @@ public class Commands {
                     })))
             .then(ClientCommandManager.literal("open")
                 .executes(ctx -> {
-                    net.minecraft.client.MinecraftClient.getInstance().setScreen(new ConfigProfileScreen());
+                    net.minecraft.client.Minecraft.getInstance().setScreen(new ConfigProfileScreen());
                     return 1;
                 }));
     }
@@ -656,11 +656,11 @@ public class Commands {
             .requires(source -> SBAdditionsConfig.INSTANCE.devModeEnabled)
             .then(ClientCommandManager.literal("sb")
                 .executes(ctx -> {
-                    net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.world == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No world.")); return 0; }
-                    net.minecraft.scoreboard.Scoreboard sb = mc.world.getScoreboard();
-                    net.minecraft.scoreboard.ScoreboardObjective obj =
-                            sb.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
+                    net.minecraft.world.scores.Scoreboard sb = mc.world.getScoreboard();
+                    net.minecraft.world.scores.Objective obj =
+                            sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
                     if (obj == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No sidebar scoreboard.")); return 0; }
                     ctx.getSource().sendFeedback(Text.literal("[Debug] Sidebar scoreboard lines (also written to the log):"));
                     LOGGER.info("[Debug] ==== Sidebar scoreboard dump ====");
@@ -668,7 +668,7 @@ public class Commands {
                     for (var entry : sb.getScoreboardEntries(obj)) {
                         if (entry.hidden()) continue;
                         String name = entry.owner();
-                        net.minecraft.scoreboard.Team team = sb.getScoreHolderTeam(name);
+                        net.minecraft.world.scores.PlayerTeam team = sb.getScoreHolderTeam(name);
                         String prefix = team != null ? team.getPrefix().getString() : "";
                         String suffix = team != null ? team.getSuffix().getString() : "";
                         String plain  = (prefix + name + suffix).replaceAll("§.", "");
@@ -689,22 +689,22 @@ public class Commands {
             // the mob's own name component).
             .then(ClientCommandManager.literal("mob")
                 .executes(ctx -> {
-                    net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.world == null || mc.player == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No world.")); return 0; }
-                    net.minecraft.entity.Entity target = mc.targetedEntity;
+                    net.minecraft.world.entity.Entity target = mc.targetedEntity;
                     if (target == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] Not looking at any entity.")); return 0; }
 
-                    String typeId      = net.minecraft.registry.Registries.ENTITY_TYPE.getId(target.getType()).toString();
+                    String typeId      = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getId(target.getType()).toString();
                     String typeName    = target.getType().getName().getString();
                     String displayName = target.getDisplayName().getString();
-                    net.minecraft.text.Text customText = target.getCustomName();
+                    net.minecraft.network.chat.Component customText = target.getCustomName();
                     String customName  = customText != null ? customText.getString() : null;
 
                     String nearbyName = null;
                     double nearbyRangeSq = 2.5 * 2.5;
-                    for (net.minecraft.entity.Entity e : mc.world.getEntities()) {
+                    for (net.minecraft.world.entity.Entity e : mc.world.getEntities()) {
                         if (e == target) continue;
-                        net.minecraft.text.Text n = e.getCustomName();
+                        net.minecraft.network.chat.Component n = e.getCustomName();
                         if (n == null || n.getString().isBlank()) continue;
                         if (e.squaredDistanceTo(target) > nearbyRangeSq) continue;
                         nearbyName = n.getString();
@@ -754,7 +754,7 @@ public class Commands {
             })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
-                    net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     var progress = MaterialGoalTracker.computeAll(mc);
                     if (progress.isEmpty()) {
                         ctx.getSource().sendFeedback(Text.literal("[Goals] None set. Use /ssbu goal add <chain> <tier> <amount>"));
@@ -863,7 +863,7 @@ public class Commands {
                             .forEach(names::add);
                         // Also suggest whatever's actually in your inventory right now, so any
                         // material works even if it isn't part of a pre-defined chain.
-                        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                         if (mc.player != null) {
                             for (int i = 0; i < mc.player.getInventory().size(); i++) {
                                 var stack = mc.player.getInventory().getStack(i);
@@ -995,7 +995,7 @@ public class Commands {
                 }))
             .then(ClientCommandManager.literal("open")
                 .executes(ctx -> {
-                    net.minecraft.client.MinecraftClient.getInstance().setScreen(new MaterialGoalScreen());
+                    net.minecraft.client.Minecraft.getInstance().setScreen(new MaterialGoalScreen());
                     return 1;
                 }));
     }
@@ -1130,14 +1130,14 @@ public class Commands {
             .then(ClientCommandManager.literal("export")
                 .executes(ctx -> {
                     String json = SBAdditionsConfig.exportJson();
-                    net.minecraft.client.MinecraftClient.getInstance().keyboard.setClipboard(json);
+                    net.minecraft.client.Minecraft.getInstance().keyboard.setClipboard(json);
                     ctx.getSource().sendFeedback(Text.literal(
                         "[Config] Copied your whole config to the clipboard (" + json.length() + " chars) — paste it anywhere to share it."));
                     return 1;
                 }))
             .then(ClientCommandManager.literal("import")
                 .executes(ctx -> {
-                    String json = net.minecraft.client.MinecraftClient.getInstance().keyboard.getClipboard();
+                    String json = net.minecraft.client.Minecraft.getInstance().keyboard.getClipboard();
                     if (json == null || json.isBlank()) {
                         ctx.getSource().sendFeedback(Text.literal("[Config] Clipboard is empty — copy a shared config first."));
                         return 0;

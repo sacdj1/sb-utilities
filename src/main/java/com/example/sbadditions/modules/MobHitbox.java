@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -39,16 +39,16 @@ public class MobHitbox {
     private record EntityPattern(String pattern, Integer color) {}
 
     private static volatile List<Target> targets = List.of();
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
     private static int warnCooldownTicks = 0;
     private static final int WARN_COOLDOWN_TICKS = 200; // 10s
 
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.mob-hitbox",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_MULTIPLY,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(MobHitbox::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(MobHitbox::onRender);
@@ -158,8 +158,8 @@ public class MobHitbox {
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
         Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
 
-        MatrixStack matrices = new MatrixStack();
-        MatrixStack.Entry entry = matrices.peek();
+        PoseStack matrices = new PoseStack();
+        PoseStack.Pose entry = matrices.peek();
         VertexConsumer buf = consumers.getBuffer(EspRenderer.highlightLayer());
 
         float lw = cfg.mobHitboxLineWidth;

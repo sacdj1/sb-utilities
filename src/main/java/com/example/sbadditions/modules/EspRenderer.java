@@ -85,7 +85,7 @@ final class EspRenderer {
         return TINT_QUADS;
     }
 
-    static void box(VertexConsumer buf, MatrixStack.Entry entry,
+    static void box(VertexConsumer buf, PoseStack.Pose entry,
                     float x, float y, float z, float w, float h, float d,
                     int r, int g, int b, int a, float lw) {
         // Inflated a hair (see EDGE_EPS) so this never sits at the exact same depth as whatever the
@@ -110,7 +110,7 @@ final class EspRenderer {
     /** Same box as {@link #box}, but a semi-transparent filled quad on each of the 6 faces instead
      *  of wireframe edges — meant to be drawn ALONGSIDE box(), not instead of it, typically at a much
      *  lower alpha so the wireframe still reads as the crisp edge on top of a soft fill. */
-    static void boxFaces(VertexConsumer buf, MatrixStack.Entry entry,
+    static void boxFaces(VertexConsumer buf, PoseStack.Pose entry,
                     float x, float y, float z, float w, float h, float d,
                     int r, int g, int b, int a) {
         float x0 = x - EDGE_EPS, y0 = y - EDGE_EPS, z0 = z - EDGE_EPS;
@@ -123,7 +123,7 @@ final class EspRenderer {
         quad(buf, entry, x1,y0,z0, x1,y0,z1, x1,y1,z1, x1,y1,z0, r,g,b,a); // east
     }
 
-    static void line(VertexConsumer buf, MatrixStack.Entry entry,
+    static void line(VertexConsumer buf, PoseStack.Pose entry,
                      float x1, float y1, float z1,
                      float x2, float y2, float z2,
                      int r, int g, int b, int a, float lw) {
@@ -159,7 +159,7 @@ final class EspRenderer {
      *  opposite winding so it's visible from both sides, since getting per-face winding right for
      *  every one of the 6 cube directions isn't worth the bookkeeping when double-submitting a
      *  translucent quad is visually free. */
-    static void quad(VertexConsumer buf, MatrixStack.Entry entry,
+    static void quad(VertexConsumer buf, PoseStack.Pose entry,
                      float x1, float y1, float z1,
                      float x2, float y2, float z2,
                      float x3, float y3, float z3,

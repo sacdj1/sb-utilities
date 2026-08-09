@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.world.level.block.AirBlock;
@@ -43,7 +43,7 @@ public class OptimalMiningHelper {
     private record FaceInfo(Vec3d center, Vec3d normal, Vec3d tangentA, Vec3d tangentB) {}
     private record ParsedBlocks(List<String> patterns, Map<String, Integer> priorities) {}
 
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
 
     private static BlockPos target      = null;
     private static FaceInfo targetFace  = null;
@@ -56,11 +56,11 @@ public class OptimalMiningHelper {
     private static final float MARKER_EPS = 0.015f;
 
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.optimal-mining-helper",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_1,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(OptimalMiningHelper::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(OptimalMiningHelper::onRender);
@@ -136,8 +136,8 @@ public class OptimalMiningHelper {
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
         Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
 
-        MatrixStack matrices = new MatrixStack();
-        MatrixStack.Entry entry = matrices.peek();
+        PoseStack matrices = new PoseStack();
+        PoseStack.Pose entry = matrices.peek();
         var layer = EspRenderer.highlightLayer(); // depth-tested — stays hidden behind whatever's actually in front of it
         VertexConsumer buf = consumers.getBuffer(layer);
 
@@ -200,7 +200,7 @@ public class OptimalMiningHelper {
         if (cfg.optimalMiningTargetAncientDebris&& block == Blocks.ANCIENT_DEBRIS)                                               return true;
         if (cfg.optimalMiningTargetObsidian     && (block == Blocks.OBSIDIAN         || block == Blocks.CRYING_OBSIDIAN))        return true;
         if (!customPatterns.isEmpty()) {
-            String id   = net.minecraft.registry.Registries.BLOCK.getId(block).toString();
+            String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(block).toString();
             String name = block.getName().getString().toLowerCase();
             for (String pat : customPatterns) if (SBAdditionsConfig.matchesBlock(id, name, pat)) return true;
         }
@@ -217,7 +217,7 @@ public class OptimalMiningHelper {
         if (cfg.optimalMiningTargetRedstone     && (block == Blocks.REDSTONE_ORE     || block == Blocks.DEEPSLATE_REDSTONE_ORE)) return cfg.optimalMiningPriorityRedstone;
         if (cfg.optimalMiningTargetAncientDebris&& block == Blocks.ANCIENT_DEBRIS)                                               return cfg.optimalMiningPriorityAncientDebris;
         if (cfg.optimalMiningTargetObsidian     && (block == Blocks.OBSIDIAN         || block == Blocks.CRYING_OBSIDIAN))        return cfg.optimalMiningPriorityObsidian;
-        String id   = net.minecraft.registry.Registries.BLOCK.getId(block).toString();
+        String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(block).toString();
         String name = block.getName().getString().toLowerCase();
         for (Map.Entry<String, Integer> e : customPriorities.entrySet())
             if (SBAdditionsConfig.matchesBlock(id, name, e.getKey())) return e.getValue();
@@ -288,13 +288,13 @@ public class OptimalMiningHelper {
             c.add(ta.multiply(mc_)).add(tb.multiply(mc_)), c.add(ta.multiply(mc_)).subtract(tb.multiply(mc_)),
             c.subtract(ta.multiply(mc_)).add(tb.multiply(mc_)), c.subtract(ta.multiply(mc_)).subtract(tb.multiply(mc_)),
         };
-        net.minecraft.util.math.Direction expectedSide = normalToDirection(n);
+        net.minecraft.core.Direction expectedSide = normalToDirection(n);
         for (Vec3d pt : candidates) {
             var hit = mc.world.raycast(new RaycastContext(eye, pt,
                 RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             if (!hit.getBlockPos().equals(targetPos)) continue;
-            if (expectedSide != null && ((net.minecraft.util.hit.BlockHitResult) hit).getSide() != expectedSide) continue;
+            if (expectedSide != null && ((net.minecraft.world.phys.BlockHitResult) hit).getSide() != expectedSide) continue;
             return pt;
         }
         return null;
@@ -304,13 +304,13 @@ public class OptimalMiningHelper {
         return face.center.add(face.normal.multiply(-0.01));
     }
 
-    private static net.minecraft.util.math.Direction normalToDirection(Vec3d n) {
-        if (n.x > 0.5)  return net.minecraft.util.math.Direction.EAST;
-        if (n.x < -0.5) return net.minecraft.util.math.Direction.WEST;
-        if (n.y > 0.5)  return net.minecraft.util.math.Direction.UP;
-        if (n.y < -0.5) return net.minecraft.util.math.Direction.DOWN;
-        if (n.z > 0.5)  return net.minecraft.util.math.Direction.SOUTH;
-        if (n.z < -0.5) return net.minecraft.util.math.Direction.NORTH;
+    private static net.minecraft.core.Direction normalToDirection(Vec3d n) {
+        if (n.x > 0.5)  return net.minecraft.core.Direction.EAST;
+        if (n.x < -0.5) return net.minecraft.core.Direction.WEST;
+        if (n.y > 0.5)  return net.minecraft.core.Direction.UP;
+        if (n.y < -0.5) return net.minecraft.core.Direction.DOWN;
+        if (n.z > 0.5)  return net.minecraft.core.Direction.SOUTH;
+        if (n.z < -0.5) return net.minecraft.core.Direction.NORTH;
         return null;
     }
 

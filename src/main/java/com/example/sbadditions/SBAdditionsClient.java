@@ -13,7 +13,7 @@ import com.example.sbadditions.modules.TpsHud;
 import com.example.sbadditions.modules.WindHud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -63,11 +63,11 @@ public class SBAdditionsClient implements ClientModInitializer {
         com.example.sbadditions.modules.KillTracker.init();
         com.example.sbadditions.modules.TooltipScroll.init();
 
-        KeyBinding goalScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        KeyMapping goalScreenKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.goal-screen",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_6,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (goalScreenKey.wasPressed()) {
@@ -75,11 +75,11 @@ public class SBAdditionsClient implements ClientModInitializer {
             }
         });
 
-        KeyBinding configKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        KeyMapping configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.config-overview",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_9,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (configKey.wasPressed()) {
@@ -104,11 +104,11 @@ public class SBAdditionsClient implements ClientModInitializer {
             }
         });
 
-        KeyBinding profileScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        KeyMapping profileScreenKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.profile-screen",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_CONTROL,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (profileScreenKey.wasPressed()) {
@@ -116,11 +116,11 @@ public class SBAdditionsClient implements ClientModInitializer {
             }
         });
 
-        KeyBinding hudEditKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        KeyMapping hudEditKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.hud-edit-mode",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_ADD,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (hudEditKey.wasPressed()) {
@@ -141,7 +141,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
-            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.currentScreen != null) return;
             String msg = "HUD EDIT MODE — drag HUD elements with the mouse, press Numpad + to exit";
             int w = mc.textRenderer.getWidth(msg);

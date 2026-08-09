@@ -249,7 +249,7 @@ public class TeleportGuard {
         }
     }
 
-    private static void onHudRender(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    private static void onHudRender(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.DeltaTracker tickCounter) {
         if (pauseTicksRemaining <= 0) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.teleportGuardAlert) return;
@@ -273,7 +273,7 @@ public class TeleportGuard {
     private static void onTick(MinecraftClient mc) {
         tickCounter++;
 
-        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow) lastLevelLoadTick = tickCounter;
         wasLoadingScreenLastTick = loadingScreenNow;
 
@@ -341,7 +341,7 @@ public class TeleportGuard {
     private static String getSidebarText(MinecraftClient mc) {
         if (mc.world == null) return "";
         var sb = mc.world.getScoreboard();
-        var obj = sb.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
+        var obj = sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
         if (obj == null) return "";
         StringBuilder result = new StringBuilder();
         for (var entry : sb.getScoreboardEntries(obj)) {
@@ -372,7 +372,7 @@ public class TeleportGuard {
     private static boolean matchesPadPattern(MinecraftClient mc, BlockPos pos) {
         Block blk = mc.world.getBlockState(pos).getBlock();
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        if (cfg.teleportGuardSuppressOnBedrock && blk == net.minecraft.block.Blocks.BEDROCK) return true;
+        if (cfg.teleportGuardSuppressOnBedrock && blk == net.minecraft.world.level.block.Blocks.BEDROCK) return true;
         if (!cfg.teleportGuardSuppressOnPad) return false;
         String blockId   = Registries.BLOCK.getId(blk).toString();
         String blockName = blk.getName().getString().toLowerCase();
@@ -407,8 +407,8 @@ public class TeleportGuard {
      *  reports — not always the main hand — matters because some players keep a teleport item in the
      *  off-hand; checking only getMainHandStack() would silently miss every off-hand click, leaving
      *  lastActionTick stale and the guard false-triggering on a legitimate off-hand AOTE/pearl use. */
-    private static boolean heldItemMatchesTeleportPattern(MinecraftClient mc, net.minecraft.util.Hand hand) {
-        var stack = hand == net.minecraft.util.Hand.OFF_HAND
+    private static boolean heldItemMatchesTeleportPattern(MinecraftClient mc, net.minecraft.world.InteractionHand hand) {
+        var stack = hand == net.minecraft.world.InteractionHand.OFF_HAND
             ? mc.player.getOffHandStack() : mc.player.getMainHandStack();
         if (stack.isEmpty()) return false;
         String name = stack.getName().getString().toLowerCase();
@@ -440,7 +440,7 @@ public class TeleportGuard {
      *  travel NPC, etc.) instead of a held item or a command. Empty by default — there's no generic
      *  "teleport NPC" name every server/area shares, so this only does anything once a specific NPC
      *  is added. */
-    private static boolean entityMatchesTeleportPattern(net.minecraft.entity.Entity entity) {
+    private static boolean entityMatchesTeleportPattern(net.minecraft.world.entity.Entity entity) {
         String typeName = entity.getType().getName().getString().toLowerCase();
         String dispName = entity.getDisplayName() != null
             ? entity.getDisplayName().getString().replaceAll("§.", "").toLowerCase() : "";
