@@ -67,7 +67,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             "key.sb-additions.goal-screen",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_6,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (goalScreenKey.wasPressed()) {
@@ -79,7 +79,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             "key.sb-additions.config-overview",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_9,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (configKey.wasPressed()) {
@@ -108,7 +108,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             "key.sb-additions.profile-screen",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_CONTROL,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (profileScreenKey.wasPressed()) {
@@ -120,7 +120,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             "key.sb-additions.hud-edit-mode",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_ADD,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (hudEditKey.wasPressed()) {

@@ -65,7 +65,7 @@ public class DeployHelper {
             "key.sb-additions.deploy-helper",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_3,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(DeployHelper::onTick);
         HudRenderCallback.EVENT.register(DeployHelper::render);

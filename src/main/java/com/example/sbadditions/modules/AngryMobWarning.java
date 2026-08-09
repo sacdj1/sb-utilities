@@ -52,7 +52,7 @@ public class AngryMobWarning {
             "key.sb-additions.angry-mob-warning",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_5,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(AngryMobWarning::onTick);
         HudRenderCallback.EVENT.register(AngryMobWarning::onHudRender);

@@ -53,7 +53,7 @@ public class CreeperWarning {
             "key.sb-additions.creeper-warning",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_4,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(CreeperWarning::onTick);
         HudRenderCallback.EVENT.register(CreeperWarning::onHudRender);

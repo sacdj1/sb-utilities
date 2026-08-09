@@ -1,8 +1,11 @@
 package com.example.sbadditions.modules;
 
+import com.example.sbadditions.mixin.RenderTypeInvoker;
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.CompareOp;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -23,51 +26,62 @@ final class EspRenderer {
      *  (1.5mm) to be visually imperceptible. */
     static final float EDGE_EPS = 0.0015f;
 
-    private static final RenderPipeline ESP_QUAD_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-        .withLocation(Identifier.of("sb-additions", "pipeline/esp_quads"))
+    // POSITION_COLOR_SNIPPET (the base every one of our pipelines used to build from) no longer
+    // exists as a public snippet in 26.1 — RenderPipelines.DEBUG_QUADS is the closest public
+    // equivalent (plain position+color quads, same as vanilla's own debug box/quad renderer), so
+    // its shader/vertex-format config is copied into our own builder instead.
+    private static RenderPipeline.Builder fromBase(RenderPipeline base, Identifier location) {
+        return RenderPipeline.builder()
+            .withLocation(location)
+            .withVertexShader(base.getVertexShader())
+            .withFragmentShader(base.getFragmentShader())
+            .withVertexFormat(base.getVertexFormat(), base.getVertexFormatMode());
+    }
+
+    private static final RenderPipeline ESP_QUAD_PIPELINE = fromBase(RenderPipelines.DEBUG_QUADS, Identifier.fromNamespaceAndPath("sb-additions", "pipeline/esp_quads"))
         .withCull(false)
-        .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST) // ESP: visible through walls
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false)) // ESP: visible through walls
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
         .build();
-    private static final RenderType ESP_QUADS = RenderType.of(
+    private static final RenderType ESP_QUADS = RenderTypeInvoker.sb$create(
         "sb_additions_esp_quads",
         RenderSetup.builder(ESP_QUAD_PIPELINE)
-            .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-            .translucent()
-            .build()
+            .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
+            .sortOnUpload()
+            .createRenderSetup()
     );
 
     // Normal depth test (no override) — unlike ESP_QUAD_PIPELINE above, this stays hidden behind
     // whatever's actually in front of it. Used by Block Highlight, which is explicitly NOT meant to
     // see through walls the way ESP does.
-    private static final RenderPipeline HIGHLIGHT_QUAD_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-        .withLocation(Identifier.of("sb-additions", "pipeline/highlight_quads"))
+    private static final RenderPipeline HIGHLIGHT_QUAD_PIPELINE = fromBase(RenderPipelines.DEBUG_QUADS, Identifier.fromNamespaceAndPath("sb-additions", "pipeline/highlight_quads"))
         .withCull(false)
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
         .build();
-    private static final RenderType HIGHLIGHT_QUADS = RenderType.of(
+    private static final RenderType HIGHLIGHT_QUADS = RenderTypeInvoker.sb$create(
         "sb_additions_highlight_quads",
         RenderSetup.builder(HIGHLIGHT_QUAD_PIPELINE)
-            .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-            .translucent()
-            .build()
+            .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
+            .sortOnUpload()
+            .createRenderSetup()
     );
 
     // Same depth-tested behavior as HIGHLIGHT_QUAD_PIPELINE above, but blended with
     // BlendFunction.OVERLAY instead of plain alpha translucency — reads more like a tint on the
     // block's actual rendered color than a flat colored fill sitting on top of it. Still just extra
-    // geometry submitted through the same WorldRenderEvents hook everything else here uses — no
+    // geometry submitted through the same LevelRenderEvents hook everything else here uses — no
     // chunk-mesh integration, so this is unaffected by Sodium replacing vanilla's own chunk
     // renderer (unlike a true "baked into the block's texture" overlay would be).
-    private static final RenderPipeline TINT_QUAD_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-        .withLocation(Identifier.of("sb-additions", "pipeline/tint_quads"))
+    private static final RenderPipeline TINT_QUAD_PIPELINE = fromBase(RenderPipelines.DEBUG_QUADS, Identifier.fromNamespaceAndPath("sb-additions", "pipeline/tint_quads"))
         .withCull(false)
-        .withBlend(BlendFunction.OVERLAY)
+        .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
         .build();
-    private static final RenderType TINT_QUADS = RenderType.of(
+    private static final RenderType TINT_QUADS = RenderTypeInvoker.sb$create(
         "sb_additions_tint_quads",
         RenderSetup.builder(TINT_QUAD_PIPELINE)
-            .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-            .translucent()
-            .build()
+            .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
+            .sortOnUpload()
+            .createRenderSetup()
     );
 
     static RenderType linesLayer() {
@@ -149,10 +163,10 @@ final class EspRenderer {
         float half = Math.max(0.006f, lw * 0.01f);
         float ox = nx * half, oy = ny * half, oz = nz * half;
 
-        buf.vertex(entry, x1 - ox, y1 - oy, z1 - oz).color(r, g, b, a);
-        buf.vertex(entry, x1 + ox, y1 + oy, z1 + oz).color(r, g, b, a);
-        buf.vertex(entry, x2 + ox, y2 + oy, z2 + oz).color(r, g, b, a);
-        buf.vertex(entry, x2 - ox, y2 - oy, z2 - oz).color(r, g, b, a);
+        buf.addVertex(entry, x1 - ox, y1 - oy, z1 - oz).setColor(r, g, b, a);
+        buf.addVertex(entry, x1 + ox, y1 + oy, z1 + oz).setColor(r, g, b, a);
+        buf.addVertex(entry, x2 + ox, y2 + oy, z2 + oz).setColor(r, g, b, a);
+        buf.addVertex(entry, x2 - ox, y2 - oy, z2 - oz).setColor(r, g, b, a);
     }
 
     /** A single flat filled quad (4 coplanar, consistently-wound corners) — submitted twice with
@@ -165,14 +179,14 @@ final class EspRenderer {
                      float x3, float y3, float z3,
                      float x4, float y4, float z4,
                      int r, int g, int b, int a) {
-        buf.vertex(entry, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(entry, x2, y2, z2).color(r, g, b, a);
-        buf.vertex(entry, x3, y3, z3).color(r, g, b, a);
-        buf.vertex(entry, x4, y4, z4).color(r, g, b, a);
+        buf.addVertex(entry, x1, y1, z1).setColor(r, g, b, a);
+        buf.addVertex(entry, x2, y2, z2).setColor(r, g, b, a);
+        buf.addVertex(entry, x3, y3, z3).setColor(r, g, b, a);
+        buf.addVertex(entry, x4, y4, z4).setColor(r, g, b, a);
 
-        buf.vertex(entry, x4, y4, z4).color(r, g, b, a);
-        buf.vertex(entry, x3, y3, z3).color(r, g, b, a);
-        buf.vertex(entry, x2, y2, z2).color(r, g, b, a);
-        buf.vertex(entry, x1, y1, z1).color(r, g, b, a);
+        buf.addVertex(entry, x4, y4, z4).setColor(r, g, b, a);
+        buf.addVertex(entry, x3, y3, z3).setColor(r, g, b, a);
+        buf.addVertex(entry, x2, y2, z2).setColor(r, g, b, a);
+        buf.addVertex(entry, x1, y1, z1).setColor(r, g, b, a);
     }
 }

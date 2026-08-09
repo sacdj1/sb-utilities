@@ -33,7 +33,7 @@ public class WindHud {
             "key.sb-additions.wind-hud",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_7,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {

@@ -60,7 +60,7 @@ public class OptimalMiningHelper {
             "key.sb-additions.optimal-mining-helper",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_1,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(OptimalMiningHelper::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(OptimalMiningHelper::onRender);

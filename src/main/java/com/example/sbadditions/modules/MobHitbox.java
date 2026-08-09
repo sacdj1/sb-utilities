@@ -48,7 +48,7 @@ public class MobHitbox {
             "key.sb-additions.mob-hitbox",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_MULTIPLY,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(MobHitbox::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(MobHitbox::onRender);

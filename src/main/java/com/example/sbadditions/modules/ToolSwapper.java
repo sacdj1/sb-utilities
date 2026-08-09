@@ -70,13 +70,13 @@ public class ToolSwapper {
             "key.sb-additions.tool-swap",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_WORLD_1,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         weaponSwapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.weapon-swap",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_0,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {

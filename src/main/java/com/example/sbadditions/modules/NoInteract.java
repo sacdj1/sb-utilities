@@ -31,14 +31,14 @@ public class NoInteract {
             "key.sb-additions.no-break",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_WORLD_2,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
 
         interactToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.no-interact",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_8,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {

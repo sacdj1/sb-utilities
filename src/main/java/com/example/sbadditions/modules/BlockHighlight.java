@@ -85,7 +85,7 @@ public class BlockHighlight {
             "key.sb-additions.block-highlight",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_2,
-            new KeyMapping.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlight::onTick);
         WorldRenderEvents.AFTER_ENTITIES.register(BlockHighlight::onRender);
