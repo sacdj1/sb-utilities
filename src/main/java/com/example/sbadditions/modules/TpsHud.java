@@ -4,10 +4,11 @@ import com.example.sbadditions.PingTracker;
 import com.example.sbadditions.SBAdditionsConfig;
 import com.example.sbadditions.mixin.ClientPlayNetworkHandlerAccessor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.LocalTime;
@@ -27,7 +28,7 @@ public class TpsHud {
     @SuppressWarnings("deprecation")
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(TpsHud::onTick);
-        HudRenderCallback.EVENT.register(TpsHud::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "tps_hud"), TpsHud::render);
     }
 
     private static void onTick(Minecraft mc) {
@@ -53,7 +54,7 @@ public class TpsHud {
 
     private static int colored(int a, int rgb) { return (a << 24) | (rgb & 0xFFFFFF); }
 
-    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.hudTpsEnabled) return;
 
@@ -127,11 +128,11 @@ public class TpsHud {
                       : colored(cfg.hudAlpha, cfg.hudColorBad);
 
         int row = 0;
-        ctx.drawText(mc.font, tpsLine,  x + padX, y + padY + (lineH + 2) * row++, tpsColor,  true);
-        ctx.drawText(mc.font, pingLine, x + padX, y + padY + (lineH + 2) * row++, pingColor, true);
+        ctx.text(mc.font, tpsLine,  x + padX, y + padY + (lineH + 2) * row++, tpsColor,  true);
+        ctx.text(mc.font, pingLine, x + padX, y + padY + (lineH + 2) * row++, pingColor, true);
         if (fpsLine != null)
-            ctx.drawText(mc.font, fpsLine, x + padX, y + padY + (lineH + 2) * row++, colored(cfg.hudAlpha, cfg.hudColorGood), true);
+            ctx.text(mc.font, fpsLine, x + padX, y + padY + (lineH + 2) * row++, colored(cfg.hudAlpha, cfg.hudColorGood), true);
         if (clockLine != null)
-            ctx.drawText(mc.font, clockLine, x + padX, y + padY + (lineH + 2) * row, colored(cfg.hudAlpha, cfg.hudColorGood), true);
+            ctx.text(mc.font, clockLine, x + padX, y + padY + (lineH + 2) * row, colored(cfg.hudAlpha, cfg.hudColorGood), true);
     }
 }

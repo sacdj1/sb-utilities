@@ -1,10 +1,11 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -18,10 +19,10 @@ import net.minecraft.world.entity.LivingEntity;
 public class AttackableIndicator {
 
     public static void init() {
-        HudRenderCallback.EVENT.register(AttackableIndicator::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "attackable_indicator"), AttackableIndicator::render);
     }
 
-    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.attackableIndicatorEnabled) return;
 
@@ -44,7 +45,7 @@ public class AttackableIndicator {
 
     /** A small solid downward-pointing triangle (▼) centered on {@code cx} — same stacked-band
      *  technique as the Wind HUD's sideways chevrons, just tapering vertically to a point instead. */
-    private static void drawDownTriangle(DrawContext ctx, int cx, int y, int size, int color) {
+    private static void drawDownTriangle(GuiGraphicsExtractor ctx, int cx, int y, int size, int color) {
         for (int row = 0; row <= size; row++) {
             int width = size - row; // full width at the top row, narrowing to a point at the bottom
             if (width <= 0) continue;

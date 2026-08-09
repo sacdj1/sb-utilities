@@ -3,8 +3,8 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -51,7 +51,10 @@ public class MobHitbox {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(MobHitbox::onTick);
-        WorldRenderEvents.AFTER_ENTITIES.register(MobHitbox::onRender);
+        // No literal AFTER_ENTITIES equivalent in 26.1 — AFTER_TRANSLUCENT_FEATURES is the closest
+        // match since every EspRenderer layer we draw through (highlightLayer/tintLayer/linesLayer)
+        // uses translucent-family blending (see EspRenderer's pipeline definitions).
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(MobHitbox::onRender);
     }
 
     private static void onTick(Minecraft mc) {
@@ -149,13 +152,12 @@ public class MobHitbox {
         targets = found;
     }
 
-    private static void onRender(WorldRenderContext ctx) {
+    private static void onRender(LevelRenderContext ctx) {
         List<Target> snapshot = targets;
         if (snapshot.isEmpty()) return;
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        MultiBufferSource.BufferSource consumers = ctx.bufferSource();
         Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
@@ -182,8 +184,6 @@ public class MobHitbox {
             if (fill) EspRenderer.boxFaces(buf, entry, x, y, z, w, h, d, r, g, b, fillA);
             EspRenderer.box(buf, entry, x, y, z, w, h, d, r, g, b, a, lw);
         }
-
-        consumers.draw(EspRenderer.highlightLayer());
     }
 
     private static String stripCodes(String s) {

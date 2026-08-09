@@ -3,9 +3,9 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.DeltaTracker;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -55,7 +55,7 @@ public class AngryMobWarning {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(AngryMobWarning::onTick);
-        HudRenderCallback.EVENT.register(AngryMobWarning::onHudRender);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "angry_mob_warning"), AngryMobWarning::onHudRender);
     }
 
     private static void onTick(Minecraft mc) {
@@ -129,7 +129,7 @@ public class AngryMobWarning {
         return Math.abs(relative) <= thresholdDeg;
     }
 
-    private static void onHudRender(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void onHudRender(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.angryMobWarningEnabled || !cfg.angryMobWarningArrowEnabled) return;
         List<Entity> snapshot = nearby;

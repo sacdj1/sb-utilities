@@ -2,10 +2,11 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.resources.Identifier;
 
 /**
  * Lightweight on-screen alert for brief status messages that would otherwise use the vanilla
@@ -25,7 +26,7 @@ public class StatusToast {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (ticksRemaining > 0) ticksRemaining--;
         });
-        HudRenderCallback.EVENT.register(StatusToast::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "status_toast"), StatusToast::render);
     }
 
     /** Shows a short-lived on-screen message near the top of the screen for
@@ -36,7 +37,7 @@ public class StatusToast {
         ticksRemaining = (int) Math.round(Math.max(0.05, SBAdditionsConfig.INSTANCE.statusToastSeconds) * 20);
     }
 
-    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         if (message == null || ticksRemaining <= 0) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null) return;
@@ -48,6 +49,6 @@ public class StatusToast {
         int y = 30;
 
         ctx.fill(x, y, x + boxW, y + tr.fontHeight + padY * 2, 0x90000000);
-        ctx.drawText(tr, message, x + padX, y + padY, color, true);
+        ctx.text(tr, message, x + padX, y + padY, color, true);
     }
 }

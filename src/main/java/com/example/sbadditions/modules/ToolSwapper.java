@@ -3,9 +3,9 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -22,7 +22,7 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.BlockHitResult;
@@ -99,10 +99,10 @@ public class ToolSwapper {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(ToolSwapper::onTick);
-        HudRenderCallback.EVENT.register(ToolSwapper::renderStallHud);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "tool_swapper_stall_hud"), ToolSwapper::renderStallHud);
     }
 
-    private static void renderStallHud(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void renderStallHud(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.miningStallHudEnabled) return;
         Minecraft mc = Minecraft.getInstance();
@@ -143,7 +143,7 @@ public class ToolSwapper {
         int x = cfg.miningStallHudX;
         int y = cfg.miningStallHudY;
         ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
-        ctx.drawText(tr, label, x + padX, y + padY, 0xFFFFFFFF, true);
+        ctx.text(tr, label, x + padX, y + padY, 0xFFFFFFFF, true);
     }
 
     private static void onTick(Minecraft mc) {
@@ -275,14 +275,14 @@ public class ToolSwapper {
         if (swapPhase == 1) {
             swapPhase = 2;
         } else if (swapPhase == 2) {
-            mc.gameMode.clickSlot(
+            mc.gameMode.handleContainerInput(
                 mc.player.inventoryMenu.syncId,
                 pendingInvSlot,
                 pendingHotbar,
-                SlotActionType.SWAP,
+                ContainerInput.SWAP,
                 mc.player
             );
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             swapPhase      = 0;
             pendingInvSlot = -1;
             pendingHotbar  = -1;

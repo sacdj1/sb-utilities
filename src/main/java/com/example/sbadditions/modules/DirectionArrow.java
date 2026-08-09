@@ -1,7 +1,7 @@
 package com.example.sbadditions.modules;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.util.Mth;
 
@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 final class DirectionArrow {
     private DirectionArrow() {}
 
-    static void draw(DrawContext ctx, Minecraft mc, Entity target, int radius, int color) {
+    static void draw(GuiGraphicsExtractor ctx, Minecraft mc, Entity target, int radius, int color) {
         double dx = target.getX() - mc.player.getX();
         double dy = (target.getY() + target.getHeight() / 2.0) - mc.player.getEyeY();
         double dz = target.getZ() - mc.player.getZ();
@@ -40,17 +40,17 @@ final class DirectionArrow {
         int px = cx + (int) Math.round(Math.sin(angleRad) * radius);
         int py = cy - (int) Math.round(Math.cos(angleRad) * radius);
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(px, py);
-        ctx.getMatrices().rotate((float) angleRad);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(px, py);
+        ctx.pose().rotate((float) angleRad);
         drawTriangle(ctx, color);
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 
     /** A small upward-pointing (before rotation) triangle approximated by stacked horizontal
      *  strips — real triangle geometry would need a custom VertexConsumer in GUI space, this gets
-     *  a smoothly-rotatable arrow shape out of DrawContext's plain fill() instead. */
-    private static void drawTriangle(DrawContext ctx, int color) {
+     *  a smoothly-rotatable arrow shape out of GuiGraphicsExtractor's plain fill() instead. */
+    private static void drawTriangle(GuiGraphicsExtractor ctx, int color) {
         int halfBase = 5;
         int height = 9;
         int strips = 6;

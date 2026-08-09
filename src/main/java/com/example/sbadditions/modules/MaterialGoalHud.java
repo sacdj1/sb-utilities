@@ -1,10 +1,11 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -22,7 +23,7 @@ public class MaterialGoalHud {
 
     @SuppressWarnings("deprecation")
     public static void init() {
-        HudRenderCallback.EVENT.register(MaterialGoalHud::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "material_goal_hud"), MaterialGoalHud::render);
     }
 
     /** Common shape for a single HUD row, whichever goal category it came from — see
@@ -30,7 +31,7 @@ public class MaterialGoalHud {
      *  chain/tier-based one instead of being shoehorned into that model. */
     private record HudRow(String label, double fraction) {}
 
-    private static void render(DrawContext ctx, DeltaTracker renderTickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.materialGoalsHudEnabled) return;
         if (cfg.materialGoals.isEmpty() && cfg.statGoals.isEmpty()) return;
@@ -91,16 +92,16 @@ public class MaterialGoalHud {
 
         // Render at local (0,0)-relative coordinates under a translate+scale transform, so the
         // whole box — including text — scales uniformly instead of just the pixel constants.
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(cfg.materialGoalsHudX, cfg.materialGoalsHudY);
-        ctx.getMatrices().scale(scale);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(cfg.materialGoalsHudX, cfg.materialGoalsHudY);
+        ctx.pose().scale(scale);
 
         ctx.fill(0, 0, boxW, boxH, 0x90000000);
 
         int rowY = padY;
         for (var row : rows) {
             String label = row.label() + " (" + (int) (row.fraction() * 100) + "%)";
-            ctx.drawText(tr, label, padX, rowY, 0xFFFFFFFF, true);
+            ctx.text(tr, label, padX, rowY, 0xFFFFFFFF, true);
             rowY += tr.fontHeight + 1;
 
             int barX = padX;
@@ -112,7 +113,7 @@ public class MaterialGoalHud {
             rowY += BAR_H + 3;
         }
 
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 
     private static String fmt(double v) {

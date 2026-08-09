@@ -3,9 +3,9 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.DeltaTracker;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -68,7 +68,7 @@ public class DeployHelper {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(DeployHelper::onTick);
-        HudRenderCallback.EVENT.register(DeployHelper::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "deploy_helper"), DeployHelper::render);
     }
 
     private static Rule parseRule(String raw) {
@@ -200,7 +200,7 @@ public class DeployHelper {
 
     // ── HUD ──────────────────────────────────────────────────────────────────
 
-    private static void render(DrawContext ctx, DeltaTracker renderTickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.deployHelperEnabled || !cfg.deployHelperHudEnabled) return;
         Minecraft mc = Minecraft.getInstance();
@@ -271,13 +271,13 @@ public class DeployHelper {
 
         int x = cfg.deployHelperHudX;
         int y = cfg.deployHelperHudY;
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(x, y);
-        ctx.getMatrices().scale(scale);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(scale);
         ctx.fill(0, 0, boxW, boxH, 0x90000000);
         for (int i = 0; i < lines.size(); i++) {
-            ctx.drawText(tr, lines.get(i), padX, padY + (lineH + 2) * i, colors.get(i), true);
+            ctx.text(tr, lines.get(i), padX, padY + (lineH + 2) * i, colors.get(i), true);
         }
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 }

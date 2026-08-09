@@ -64,7 +64,7 @@ public class MenuThrottleDetector {
             throttleCount, cfg.menuThrottleCooldownSec), 0xFFFF5555);
 
         if (cfg.menuThrottleAutoClose && mc.screen instanceof AbstractContainerScreen<?>) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
         }
     }
 

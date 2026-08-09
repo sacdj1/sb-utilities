@@ -3,7 +3,7 @@ package com.example.sbadditions.mixin;
 import com.example.sbadditions.SBAdditionsConfig;
 import com.example.sbadditions.modules.TooltipScroll;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.Slot;
@@ -34,7 +34,7 @@ public abstract class TooltipScrollMixin {
     }
 
     @Inject(method = "drawMouseoverTooltip", at = @At("HEAD"), cancellable = true)
-    private void ssbux$scrollTooltip(DrawContext context, int x, int y, CallbackInfo ci) {
+    private void ssbux$scrollTooltip(GuiGraphicsExtractor context, int x, int y, CallbackInfo ci) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.scrollableTooltipsEnabled) return;
 

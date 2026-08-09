@@ -1,6 +1,6 @@
 package com.example.sbadditions;
 
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -132,27 +132,27 @@ public class ConfigProfileScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        ctx.centeredText(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
 
         int rowY = LIST_Y;
         int leftX = this.width / 2 - 170;
         String active = SBAdditionsConfig.INSTANCE.activeProfileName;
         if (profiles.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer,
+            ctx.centeredText(textRenderer,
                 Component.literal("No profiles yet — type a name below and click New From Current."),
                 this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (String name : profiles) {
             boolean isActive = name.equalsIgnoreCase(active);
             int color = isActive ? 0xFF55FF55 : 0xFFFFFFFF;
-            ctx.drawText(textRenderer, (isActive ? "> " : "  ") + name, leftX, rowY + 6, color, true);
+            ctx.text(textRenderer, (isActive ? "> " : "  ") + name, leftX, rowY + 6, color, true);
             rowY += ROW_H;
         }
 
         if (!status.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, Component.literal(status).formatted(ChatFormatting.GRAY),
+            ctx.centeredText(textRenderer, Component.literal(status).formatted(ChatFormatting.GRAY),
                 this.width / 2, this.height - 20, 0xFFAAAAAA);
         }
     }

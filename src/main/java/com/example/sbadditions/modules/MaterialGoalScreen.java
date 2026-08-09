@@ -2,7 +2,7 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -84,7 +84,7 @@ public class MaterialGoalScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         // Recomputed every frame (not just in init()) so progress bars/numbers update live while
         // the screen stays open, instead of showing a frozen snapshot from whenever it was opened
         // until you close and reopen it. Cheap — just re-reads the accumulator, doesn't rebuild any
@@ -92,12 +92,12 @@ public class MaterialGoalScreen extends Screen {
         // through this screen's own buttons anyway, so it doesn't need to follow along.
         progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        ctx.centeredText(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
 
         int rowY = LIST_Y;
         if (progress.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer,
+            ctx.centeredText(textRenderer,
                 Component.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (MaterialGoalTracker.Progress p : progress) {
@@ -113,13 +113,13 @@ public class MaterialGoalScreen extends Screen {
             int fillW = (int) (barW * p.fraction());
             int barColor = p.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
             if (fillW > 0) ctx.fill(barX, barY, barX + fillW, barY + BAR_H, barColor);
-            ctx.drawText(textRenderer, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
+            ctx.text(textRenderer, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
 
             rowY += ROW_H;
         }
 
         int formY = rowY + 2;
-        ctx.drawText(textRenderer, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
+        ctx.text(textRenderer, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
     }
 
     private String availableChains() {

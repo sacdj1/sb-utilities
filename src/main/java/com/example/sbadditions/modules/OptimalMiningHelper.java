@@ -3,8 +3,8 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +63,7 @@ public class OptimalMiningHelper {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(OptimalMiningHelper::onTick);
-        WorldRenderEvents.AFTER_ENTITIES.register(OptimalMiningHelper::onRender);
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(OptimalMiningHelper::onRender);
     }
 
     private static void onTick(Minecraft mc) {
@@ -127,13 +127,12 @@ public class OptimalMiningHelper {
 
     // ── Rendering ────────────────────────────────────────────────────────────
 
-    private static void onRender(WorldRenderContext ctx) {
+    private static void onRender(LevelRenderContext ctx) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.optimalMiningEnabled) return;
         if (targetFace == null || targetAimPt == null) return;
 
-        Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        MultiBufferSource.BufferSource consumers = ctx.bufferSource();
         Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
@@ -157,8 +156,6 @@ public class OptimalMiningHelper {
         EspRenderer.line(buf, entry, c2[0],c2[1],c2[2], c3[0],c3[1],c3[2], r,g,b_,a_,lw);
         EspRenderer.line(buf, entry, c3[0],c3[1],c3[2], c4[0],c4[1],c4[2], r,g,b_,a_,lw);
         EspRenderer.line(buf, entry, c4[0],c4[1],c4[2], c1[0],c1[1],c1[2], r,g,b_,a_,lw);
-
-        consumers.draw(layer);
     }
 
     private static float[] rel(Vec3 v, Vec3 cam) {

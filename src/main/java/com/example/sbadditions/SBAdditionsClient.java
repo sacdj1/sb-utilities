@@ -14,7 +14,7 @@ import com.example.sbadditions.modules.WindHud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.ClickEvent;
@@ -140,14 +140,14 @@ public class SBAdditionsClient implements ClientModInitializer {
                 mc.mouseHandler.unlockCursor();
             }
         });
-        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "hud_edit_mode_banner"), (ctx, tickCounter) -> {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.screen != null) return;
             String msg = "HUD EDIT MODE — drag HUD elements with the mouse, press Numpad + to exit";
             int w = mc.font.getWidth(msg);
             int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
             ctx.fill(x - 4, 2, x + w + 4, 14, 0xA0000000);
-            ctx.drawText(mc.font, msg, x, 4, 0xFFFFFF55, true);
+            ctx.text(mc.font, msg, x, 4, 0xFFFFFF55, true);
         });
     }
 

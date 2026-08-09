@@ -1,9 +1,9 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.Item;
@@ -46,10 +46,10 @@ public class HeldItemHud {
     private static boolean reflectionFailed = false;
 
     public static void init() {
-        HudRenderCallback.EVENT.register(HeldItemHud::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "held_item_hud"), HeldItemHud::render);
     }
 
-    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null) return;
@@ -58,7 +58,7 @@ public class HeldItemHud {
         if (cfg.cooldownTimersHudEnabled) renderCooldownTimers(ctx, mc, cfg);
     }
 
-    private static void renderHeldItem(DrawContext ctx, Minecraft mc, SBAdditionsConfig cfg, DeltaTracker tickCounter) {
+    private static void renderHeldItem(GuiGraphicsExtractor ctx, Minecraft mc, SBAdditionsConfig cfg, DeltaTracker tickCounter) {
         ItemStack stack = mc.player.getMainHandStack();
         if (stack.isEmpty()) return;
 
@@ -97,12 +97,12 @@ public class HeldItemHud {
             }
         }
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(cfg.heldItemHudX, cfg.heldItemHudY);
-        ctx.getMatrices().scale(scale);
-        ctx.drawItem(stack, 0, 0);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(cfg.heldItemHudX, cfg.heldItemHudY);
+        ctx.pose().scale(scale);
+        ctx.item(stack, 0, 0);
 
-        // Same formula as vanilla's DrawContext.drawCooldownProgress (private, hence reproduced
+        // Same formula as vanilla's GuiGraphicsExtractor.drawCooldownProgress (private, hence reproduced
         // here): a semi-transparent white bar that wipes away top-down as the cooldown completes.
         float progress = mc.player.getCooldowns().getCooldownProgress(stack, tickCounter.getTickProgress(true));
         if (progress > 0f) {
@@ -110,10 +110,10 @@ public class HeldItemHud {
             int y2 = y1 + (int) Math.ceil(16 * progress);
             ctx.fill(0, y1, 16, y2, 0x7FFFFFFF);
         }
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 
-    private static void renderCooldownTimers(DrawContext ctx, Minecraft mc, SBAdditionsConfig cfg) {
+    private static void renderCooldownTimers(GuiGraphicsExtractor ctx, Minecraft mc, SBAdditionsConfig cfg) {
         List<String> lines = activeCooldownLines(mc);
         if (lines.isEmpty()) return;
 
@@ -160,14 +160,14 @@ public class HeldItemHud {
             }
         }
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(cfg.cooldownTimersHudX, cfg.cooldownTimersHudY);
-        ctx.getMatrices().scale(scale);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(cfg.cooldownTimersHudX, cfg.cooldownTimersHudY);
+        ctx.pose().scale(scale);
         ctx.fill(0, 0, boxW, boxH, 0x90000000);
         for (int i = 0; i < lines.size(); i++) {
-            ctx.drawText(tr, lines.get(i), padX, padY + (lineH + 2) * i, 0xFFFFFFFF, true);
+            ctx.text(tr, lines.get(i), padX, padY + (lineH + 2) * i, 0xFFFFFFFF, true);
         }
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 
     /** One "Item Name: X.Xs" line per currently-active cooldown, longest-remaining first. */

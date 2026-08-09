@@ -3,9 +3,9 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.DeltaTracker;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -48,7 +48,7 @@ public class WindHud {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(WindHud::onTick);
-        HudRenderCallback.EVENT.register(WindHud::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "wind_hud"), WindHud::render);
     }
 
     private static void onTick(Minecraft mc) {
@@ -109,7 +109,7 @@ public class WindHud {
         }
     }
 
-    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         if (!SBAdditionsConfig.INSTANCE.windHudEnabled) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -151,12 +151,12 @@ public class WindHud {
      *  larger dark outline triangle drawn first gives it contrast against any background, in place
      *  of the old flat black backing box (which read more like a debug overlay than a game HUD
      *  icon). */
-    private static void drawChevron(DrawContext ctx, int x, int y, int size, boolean pointRight, int color) {
+    private static void drawChevron(GuiGraphicsExtractor ctx, int x, int y, int size, boolean pointRight, int color) {
         drawTriangle(ctx, x - 1, y - 1, size + 2, pointRight, 0xD0000000);
         drawTriangle(ctx, x, y, size, pointRight, color);
     }
 
-    private static void drawTriangle(DrawContext ctx, int x, int y, int size, boolean pointRight, int color) {
+    private static void drawTriangle(GuiGraphicsExtractor ctx, int x, int y, int size, boolean pointRight, int color) {
         int half = size / 2;
         for (int row = 0; row <= size; row++) {
             int reach = half - Math.abs(row - half);

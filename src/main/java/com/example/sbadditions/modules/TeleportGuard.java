@@ -4,7 +4,7 @@ import com.example.sbadditions.Commands;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -130,7 +131,7 @@ public class TeleportGuard {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(TeleportGuard::onTick);
-        HudRenderCallback.EVENT.register(TeleportGuard::onHudRender);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "teleport_guard"), TeleportGuard::onHudRender);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> lastJoinTick = tickCounter);
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClient() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
@@ -249,7 +250,7 @@ public class TeleportGuard {
         }
     }
 
-    private static void onHudRender(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.DeltaTracker tickCounter) {
+    private static void onHudRender(net.minecraft.client.gui.GuiGraphicsExtractor ctx, net.minecraft.client.DeltaTracker tickCounter) {
         if (pauseTicksRemaining <= 0) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.teleportGuardAlert) return;
@@ -261,7 +262,7 @@ public class TeleportGuard {
         int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
         int y = 20;
         ctx.fill(x - 6, y - 3, x + w + 6, y + 11, 0xA0770000);
-        ctx.drawText(mc.font, msg, x, y, 0xFFFF5555, true);
+        ctx.text(mc.font, msg, x, y, 0xFFFF5555, true);
     }
 
     /** Called from TeleportGuardMixin's onPlayerRespawn hook, the instant the actual respawn packet

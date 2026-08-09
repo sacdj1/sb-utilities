@@ -6,8 +6,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
@@ -88,7 +88,7 @@ public class BlockHighlight {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlight::onTick);
-        WorldRenderEvents.AFTER_ENTITIES.register(BlockHighlight::onRender);
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(BlockHighlight::onRender);
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register(
             (world, player, pos, state, blockEntity) -> {
                 if (SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks) removeMinedBlock(pos);
@@ -418,7 +418,7 @@ public class BlockHighlight {
         return !state.isOpaqueFullCube();
     }
 
-    private static void onRender(WorldRenderContext ctx) {
+    private static void onRender(LevelRenderContext ctx) {
         List<Target> snapshot = targets;
         if (snapshot.isEmpty()) return;
 
@@ -426,8 +426,7 @@ public class BlockHighlight {
         // Mesh Mode bakes highlight quads straight into the chunk mesh (see HighlightMeshModel /
         // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
         if (cfg.blockHighlightMeshMode) return;
-        Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        MultiBufferSource.BufferSource consumers = ctx.bufferSource();
         Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
@@ -580,7 +579,6 @@ public class BlockHighlight {
             }
         }
 
-        consumers.draw(layer);
     }
 
     /** Draws one face either as a single plain fill quad (border off — the common case, zero extra
