@@ -13,6 +13,6 @@ public class PingMeasurerMixin {
 
     @Inject(method = "onPongReceived", at = @At("HEAD"))
     private void captureRtt(ClientboundPongResponsePacket packet, CallbackInfo ci) {
-        PingTracker.set((int)(net.minecraft.util.Util.getMeasuringTimeMs() - packet.time()));
+        PingTracker.set((int)(net.minecraft.util.Util.getMillis() - packet.time()));
     }
 }

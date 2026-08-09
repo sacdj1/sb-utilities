@@ -65,7 +65,7 @@ public class TpsHud {
 
         String tpsLine   = String.format("TPS:  %.1f", measuredTps);
         String pingLine  = ping >= 0 ? String.format("Ping: %dms", ping) : "Ping: --";
-        String fpsLine   = cfg.hudFpsEnabled ? String.format("FPS:  %d", mc.getCurrentFps()) : null;
+        String fpsLine   = cfg.hudFpsEnabled ? String.format("FPS:  %d", mc.getFps()) : null;
         String clockLine = cfg.hudClockEnabled
                          ? LocalTime.now().format(DateTimeFormatter.ofPattern(cfg.hudClock12Hour ? "hh:mm:ss a" : "HH:mm:ss")) : null;
 

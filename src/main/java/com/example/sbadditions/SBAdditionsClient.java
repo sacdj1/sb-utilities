@@ -136,7 +136,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             // grabbed/hidden mouse (which just rotates the camera) — vanilla re-grabs the cursor
             // every frame whenever no Screen is open, so a one-time unlockCursor() call on toggle
             // gets immediately undone; this has to keep re-asserting it every tick instead.
-            if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.screen == null && mc.mouseHandler.isCursorLocked()) {
+            if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.screen == null && mc.mouseHandler.isMouseGrabbed()) {
                 mc.mouseHandler.releaseMouse();
             }
         });

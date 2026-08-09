@@ -90,7 +90,7 @@ public class AngryMobWarning {
             boolean targeting;
             if (entity instanceof NeutralMob angerable) {
                 // Real, synced anger state — no approximation needed for these.
-                targeting = angerable.getAngerEndTime() > 0;
+                targeting = angerable.getPersistentAngerEndTime() > 0;
             } else {
                 boolean facingNow = isFacingPlayer(entity, mc.player, cfg.angryMobWarningFacingAngleDegrees);
                 int streak = facingNow ? facingStreak.getOrDefault(id, 0) + 1 : 0;

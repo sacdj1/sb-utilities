@@ -32,17 +32,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientPacketListener.class)
 public class TeleportGuardMixin {
 
-    @Inject(method = "onPlayerPositionLook", at = @At("HEAD"))
+    @Inject(method = "handleMovePlayer", at = @At("HEAD"))
     private void ssbu$onServerReposition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         TeleportGuard.onServerReposition();
     }
 
-    @Inject(method = "onPlayerRespawn", at = @At("HEAD"))
+    @Inject(method = "handleRespawn", at = @At("HEAD"))
     private void ssbu$onServerRespawn(ClientboundRespawnPacket packet, CallbackInfo ci) {
         TeleportGuard.onRespawnPacket();
     }
 
-    @Inject(method = "onHealthUpdate", at = @At("HEAD"))
+    @Inject(method = "handleSetHealth", at = @At("HEAD"))
     private void ssbu$onHealthUpdate(ClientboundSetHealthPacket packet, CallbackInfo ci) {
         if (packet.getHealth() <= 0f) TeleportGuard.onRespawnPacket();
     }

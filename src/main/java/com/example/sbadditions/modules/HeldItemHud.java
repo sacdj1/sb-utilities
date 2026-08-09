@@ -104,7 +104,7 @@ public class HeldItemHud {
 
         // Same formula as vanilla's GuiGraphicsExtractor.drawCooldownProgress (private, hence reproduced
         // here): a semi-transparent white bar that wipes away top-down as the cooldown completes.
-        float progress = mc.player.getCooldowns().getCooldownProgress(stack, tickCounter.getTickProgress(true));
+        float progress = mc.player.getCooldowns().getCooldownPercent(stack, tickCounter.getGameTimeDeltaPartialTick(true));
         if (progress > 0f) {
             int y1 = (int) Math.floor(16 * (1 - progress));
             int y2 = y1 + (int) Math.ceil(16 * progress);

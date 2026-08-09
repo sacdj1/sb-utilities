@@ -299,7 +299,7 @@ public class BlockHighlight {
 
         final BlockPos center = mc.player.blockPosition();
         final int r = cfg.blockHighlightUnlimitedScanRadius
-            ? mc.options.getClampedViewDistance() * 16
+            ? mc.options.getEffectiveRenderDistance() * 16
             : cfg.blockHighlightScanRadius;
         final net.minecraft.world.level.Level world = mc.level;
         final int defaultColor = (cfg.blockHighlightAlpha << 24) | (cfg.blockHighlightColorR << 16) | (cfg.blockHighlightColorG << 8) | cfg.blockHighlightColorB;
@@ -316,7 +316,7 @@ public class BlockHighlight {
         // camera, and Mesh Mode reacts to every such change with a real chunk mesh rebuild.
         final Vec3 eyePos = mc.player.getEyePosition(1.0f);
         final Vec3 look = mc.player.getViewVector(1.0f);
-        final double fovHalfDeg = (mc.options.getFov().getValue() / 2.0) + cfg.blockHighlightViewConeMarginDegrees;
+        final double fovHalfDeg = (mc.options.fov().get() / 2.0) + cfg.blockHighlightViewConeMarginDegrees;
         final double cosHalfFov = Math.cos(Math.toRadians(Math.min(fovHalfDeg, 179.0)));
         final double nearFieldDistSq = 6.0 * 6.0; // always considered regardless of angle
         final boolean viewConeFilter = cfg.blockHighlightViewConeFilter;
@@ -415,7 +415,7 @@ public class BlockHighlight {
      *  hidden, same as before. */
     private static boolean isExposedThrough(net.minecraft.world.level.Level world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
-        return !state.isOpaqueFullCube();
+        return !state.canOcclude();
     }
 
     private static void onRender(LevelRenderContext ctx) {
@@ -426,6 +426,7 @@ public class BlockHighlight {
         // Mesh Mode bakes highlight quads straight into the chunk mesh (see HighlightMeshModel /
         // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
         if (cfg.blockHighlightMeshMode) return;
+        Minecraft mc = Minecraft.getInstance();
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
         Vec3 cam = ctx.gameRenderer().getMainCamera().position();
 
@@ -558,8 +559,8 @@ public class BlockHighlight {
             // over reusing the already-correct whole-block gating.
             List<AABB> boxes = DEFAULT_BOX;
             if (respectShape) {
-                var shape = mc.level.getBlockState(t.pos()).getOutlineShape(mc.level, t.pos());
-                if (!shape.isEmpty()) boxes = shape.getBoundingBoxes();
+                var shape = mc.level.getBlockState(t.pos()).getShape(mc.level, t.pos());
+                if (!shape.isEmpty()) boxes = shape.toAabbs();
             }
 
             // Inflated a hair (see EspRenderer.EDGE_EPS) so the fill never sits at the exact same

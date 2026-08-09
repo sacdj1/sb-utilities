@@ -91,7 +91,7 @@ public class CreeperWarning {
             // players actually mean by "igniting") is a completely different, unflagged mechanism,
             // only otherwise readable via its lerped visual fuse progress. Checking both catches
             // either trigger.
-            boolean actuallyIgnited = creeper.isIgnited() || creeper.getLerpedFuseTime(1.0f) > 0f;
+            boolean actuallyIgnited = creeper.isIgnited() || creeper.getSwelling(1.0f) > 0f;
             if (cfg.creeperWarningRequireIgnited && !actuallyIgnited) {
                 facingStreak.remove(id);
                 continue;

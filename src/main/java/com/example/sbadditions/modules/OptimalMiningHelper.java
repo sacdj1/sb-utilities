@@ -242,14 +242,14 @@ public class OptimalMiningHelper {
                     BlockPos pos = playerBlock.offset(dx, dy, dz);
                     var state = mc.level.getBlockState(pos);
                     if (!isTargetBlock(state.getBlock(), cfg, patterns)) continue;
-                    if (state.getHardness(mc.level, pos) < 0) continue;
+                    if (state.getDestroySpeed(mc.level, pos) < 0) continue;
 
                     Vec3 center = Vec3.atCenterOf(pos);
                     double dist = eyePos.distanceTo(center);
                     if (dist > range) continue;
 
                     Vec3 dir = center.subtract(eyePos).normalize();
-                    double dot = lookDir.dotProduct(dir);
+                    double dot = lookDir.dot(dir);
                     double angleDeg = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot))));
                     if (angleDeg > cfg.optimalMiningFov) continue;
 
@@ -291,7 +291,7 @@ public class OptimalMiningHelper {
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             if (!hit.getBlockPos().equals(targetPos)) continue;
-            if (expectedSide != null && ((net.minecraft.world.phys.BlockHitResult) hit).getSide() != expectedSide) continue;
+            if (expectedSide != null && ((net.minecraft.world.phys.BlockHitResult) hit).getDirection() != expectedSide) continue;
             return pt;
         }
         return null;
@@ -329,7 +329,7 @@ public class OptimalMiningHelper {
                 if (dot <= 0) continue;
 
                 int ax = axis == 0 ? side : 0, ay = axis == 1 ? side : 0, az = axis == 2 ? side : 0;
-                if (mc.level.getBlockState(pos.offset(ax, ay, az)).isSolidBlock(mc.level, pos.offset(ax, ay, az))) continue;
+                if (mc.level.getBlockState(pos.offset(ax, ay, az)).isSolidRender()) continue;
 
                 FaceInfo face = makeFaceInfo(axis, side, cx, cy, cz, bx0, bx1, by0, by1, bz0, bz1);
                 if (dot > bestFbDot) { bestFbDot = dot; bestFallback = face; }

@@ -85,7 +85,7 @@ public class MaterialGoalTracker {
             double base = MaterialChains.toBase(match.chain(), match.tier().id(), stack.getCount());
             out.merge(MaterialChains.sackKey(match), base, Double::sum);
         }
-        var cursorStack = mc.player.containerMenu.getCursorStack();
+        var cursorStack = mc.player.containerMenu.getCarried();
         if (!cursorStack.isEmpty()) {
             MaterialChains.Match match = MaterialChains.matchItem(chains, cursorStack);
             if (match != null) {

@@ -2,14 +2,14 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
-import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.render.model.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 
 import java.util.function.Predicate;
 
@@ -48,7 +48,7 @@ public final class HighlightMeshModel extends WrapperBlockStateModel {
     }
 
     @Override
-    public void emitQuads(QuadEmitter emitter, BlockRenderView blockView, BlockPos pos, BlockState state,
+    public void emitQuads(QuadEmitter emitter, BlockAndTintGetter blockView, BlockPos pos, BlockState state,
                            RandomSource random, Predicate<Direction> cullTest) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         BlockHighlight.Target target = cfg.blockHighlightMeshMode ? BlockHighlight.meshTargetFor(pos) : null;
@@ -141,13 +141,13 @@ public final class HighlightMeshModel extends WrapperBlockStateModel {
             if (!isExposed(target, dir)) continue;
             if (!stripes) {
                 emitter.square(dir, 0f, 0f, 1f, w, -EDGE_EPS)
-                    .color(borderPacked, borderPacked, borderPacked, borderPacked).renderLayer(ChunkSectionLayer.TRANSLUCENT).emit();
+                    .color(borderPacked, borderPacked, borderPacked, borderPacked).chunkLayer(ChunkSectionLayer.TRANSLUCENT).emit();
                 emitter.square(dir, 0f, 1f - w, 1f, 1f, -EDGE_EPS)
-                    .color(borderPacked, borderPacked, borderPacked, borderPacked).renderLayer(ChunkSectionLayer.TRANSLUCENT).emit();
+                    .color(borderPacked, borderPacked, borderPacked, borderPacked).chunkLayer(ChunkSectionLayer.TRANSLUCENT).emit();
                 emitter.square(dir, 0f, w, w, 1f - w, -EDGE_EPS)
-                    .color(borderPacked, borderPacked, borderPacked, borderPacked).renderLayer(ChunkSectionLayer.TRANSLUCENT).emit();
+                    .color(borderPacked, borderPacked, borderPacked, borderPacked).chunkLayer(ChunkSectionLayer.TRANSLUCENT).emit();
                 emitter.square(dir, 1f - w, w, 1f, 1f - w, -EDGE_EPS)
-                    .color(borderPacked, borderPacked, borderPacked, borderPacked).renderLayer(ChunkSectionLayer.TRANSLUCENT).emit();
+                    .color(borderPacked, borderPacked, borderPacked, borderPacked).chunkLayer(ChunkSectionLayer.TRANSLUCENT).emit();
                 continue;
             }
             emitStripedStrip(emitter, dir, 0f, 0f, 1f, w, true, segLen, borderPacked, border2Packed);
@@ -177,7 +177,7 @@ public final class HighlightMeshModel extends WrapperBlockStateModel {
                 sl0 = left0; sl1 = left1;
             }
             int c = (i % 2 == 0) ? color1 : color2;
-            emitter.square(dir, sl0, sb0, sl1, sb1, -EDGE_EPS).color(c, c, c, c).renderLayer(ChunkSectionLayer.TRANSLUCENT).emit();
+            emitter.square(dir, sl0, sb0, sl1, sb1, -EDGE_EPS).color(c, c, c, c).chunkLayer(ChunkSectionLayer.TRANSLUCENT).emit();
         }
     }
 

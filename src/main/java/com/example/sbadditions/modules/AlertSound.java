@@ -253,7 +253,7 @@ public class AlertSound {
         WeighedSoundEvents set = mc.getSoundManager().getSoundEvent(eventId);
         if (set == null) throw new java.io.IOException("no sound registered for " + eventId);
         Sound sound = set.getSound(net.minecraft.util.RandomSource.create());
-        Identifier resourcePath = Sound.SOUND_LISTER.toResourcePath(sound.getLocation());
+        Identifier resourcePath = Sound.SOUND_LISTER.idToFile(sound.getLocation());
         byte[] oggBytes;
         try (java.io.InputStream in = mc.getResourceManager().open(resourcePath)) {
             oggBytes = in.readAllBytes();

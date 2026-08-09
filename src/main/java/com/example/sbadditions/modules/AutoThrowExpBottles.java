@@ -41,7 +41,7 @@ public class AutoThrowExpBottles {
 
         if (cooldownTicks > 0) { cooldownTicks--; return; }
 
-        mc.gameMode.interactItem(mc.player, InteractionHand.MAIN_HAND);
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         mc.player.swing(InteractionHand.MAIN_HAND);
 
         int min = Math.max(1, Math.min(cfg.autoThrowExpBottlesMinTicks, cfg.autoThrowExpBottlesMaxTicks));

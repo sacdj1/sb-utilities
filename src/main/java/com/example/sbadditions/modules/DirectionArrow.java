@@ -18,7 +18,7 @@ final class DirectionArrow {
 
     static void draw(GuiGraphicsExtractor ctx, Minecraft mc, Entity target, int radius, int color) {
         double dx = target.getX() - mc.player.getX();
-        double dy = (target.getY() + target.getHeight() / 2.0) - mc.player.getEyeY();
+        double dy = (target.getY() + target.getBbHeight() / 2.0) - mc.player.getEyeY();
         double dz = target.getZ() - mc.player.getZ();
         double horizDist = Math.sqrt(dx * dx + dz * dz);
 

@@ -185,7 +185,7 @@ public class TeleportGuard {
      *  suppression-state fields below from being written by two threads at once. */
     public static void onServerReposition() {
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.isOnThread()) {
+        if (!mc.isSameThread()) {
             mc.execute(TeleportGuard::onServerReposition);
             return;
         }
@@ -367,7 +367,7 @@ public class TeleportGuard {
      *  want on. */
     private static boolean standingOnPadBlock(Minecraft mc) {
         BlockPos feet = mc.player.blockPosition();
-        return matchesPadPattern(mc, feet) || matchesPadPattern(mc, feet.down());
+        return matchesPadPattern(mc, feet) || matchesPadPattern(mc, feet.below());
     }
 
     private static boolean matchesPadPattern(Minecraft mc, BlockPos pos) {

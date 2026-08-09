@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntityRenderer.class)
 public class InvisiblePlayerLabelMixin {
 
-    @Inject(method = "hasLabel(Lnet/minecraft/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
     private void sbux$forceInvisiblePlayerLabel(LivingEntity entity, double squaredDistance,
                                                  CallbackInfoReturnable<Boolean> cir) {
         if (SBAdditionsConfig.INSTANCE.invisPlayerShowNameTag

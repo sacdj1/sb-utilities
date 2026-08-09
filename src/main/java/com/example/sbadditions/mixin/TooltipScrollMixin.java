@@ -29,20 +29,20 @@ public abstract class TooltipScrollMixin {
     protected Slot focusedSlot;
 
     @Shadow
-    protected List<Component> getTooltipFromItem(ItemStack stack) {
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         throw new AssertionError();
     }
 
-    @Inject(method = "drawMouseoverTooltip", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
     private void ssbux$scrollTooltip(GuiGraphicsExtractor context, int x, int y, CallbackInfo ci) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.scrollableTooltipsEnabled) return;
 
         Slot slot = this.focusedSlot;
-        if (slot == null || !slot.hasStack()) return;
+        if (slot == null || !slot.hasItem()) return;
 
         TooltipScroll.noteSlot(slot);
-        List<Component> lines = this.getTooltipFromItem(slot.getItem());
+        List<Component> lines = this.getTooltipFromContainerItem(slot.getItem());
         if (lines.size() <= 1) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -50,7 +50,7 @@ public abstract class TooltipScrollMixin {
         if (cfg.scrollableTooltipsRemoveLines) {
             int offset = TooltipScroll.offset(lines.size() - 1);
             if (offset <= 0) return;
-            context.drawTooltip(mc.font, lines.subList(offset, lines.size()), x, y);
+            context.setComponentTooltipForNextFrame(mc.font, lines.subList(offset, lines.size()), x, y);
             ci.cancel();
             return;
         }
@@ -64,7 +64,7 @@ public abstract class TooltipScrollMixin {
         int offset = TooltipScroll.offset(maxOffsetLines);
         if (offset <= 0) return;
 
-        context.drawTooltip(mc.font, lines, x, y - offset * lineHeight);
+        context.setComponentTooltipForNextFrame(mc.font, lines, x, y - offset * lineHeight);
         ci.cancel();
     }
 }

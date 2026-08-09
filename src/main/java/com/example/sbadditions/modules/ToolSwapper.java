@@ -153,7 +153,7 @@ public class ToolSwapper {
         if (pendingAttackTarget != null) {
             net.minecraft.world.entity.Entity target = pendingAttackTarget;
             pendingAttackTarget = null;
-            if (!target.isRemoved()) mc.gameMode.attackEntity(mc.player, target);
+            if (!target.isRemoved()) mc.gameMode.attack(mc.player, target);
         }
 
         if (pauseMiningTicks > 0) {
@@ -301,7 +301,7 @@ public class ToolSwapper {
      * fresh press never inherits stale state.
      */
     private static void tickStallDetection(Minecraft mc, SBAdditionsConfig cfg) {
-        boolean holding = mc.options.keyAttack.isDown() && mc.gameMode.isBreakingBlock();
+        boolean holding = mc.options.keyAttack.isDown() && mc.gameMode.isDestroying();
         if (!holding) {
             stallBlockPos = null;
             stallTicksSinceChange = 0;
@@ -386,7 +386,7 @@ public class ToolSwapper {
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (matchesItem(stack, cfg.toolSwapPickobulusPattern, cfg.toolSwapWildcard)) {
-                return !mc.player.getCooldowns().isCoolingDown(stack);
+                return !mc.player.getCooldowns().isOnCooldown(stack);
             }
         }
         return false; // no Pickobulus in hotbar at all
@@ -479,7 +479,7 @@ public class ToolSwapper {
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 if (dist < 0.5) yield true;
                 double toPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-                double diff = Math.abs(((toPlayer - entity.getHeadYaw()) % 360 + 540) % 360 - 180);
+                double diff = Math.abs(((toPlayer - entity.getYHeadRot()) % 360 + 540) % 360 - 180);
                 yield diff < 60;
             }
             case "mobs", "all mobs", "all" ->
