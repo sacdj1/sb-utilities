@@ -92,7 +92,7 @@ public class OptimalMiningHelper {
         }
         if (target == null) return;
 
-        boolean needFace = lastEyeForFace == null || lastEyeForFace.squaredDistanceTo(eyePos) > 0.0225; // moved >= 0.15 blocks
+        boolean needFace = lastEyeForFace == null || lastEyeForFace.distanceToSqr(eyePos) > 0.0225; // moved >= 0.15 blocks
         if (needFace) {
             FaceInfo face = computeBestVisibleFace(mc, eyePos, target);
             if (face != null) { targetFace = face; lastEyeForFace = eyePos; }
@@ -133,10 +133,10 @@ public class OptimalMiningHelper {
         if (targetFace == null || targetAimPt == null) return;
 
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
-        PoseStack.Pose entry = matrices.peek();
+        PoseStack.Pose entry = matrices.last();
         var layer = EspRenderer.highlightLayer(); // depth-tested — stays hidden behind whatever's actually in front of it
         VertexConsumer buf = consumers.getBuffer(layer);
 
@@ -224,7 +224,7 @@ public class OptimalMiningHelper {
     private static BlockPos findBest(Minecraft mc, Vec3 eyePos, SBAdditionsConfig cfg) {
         float yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
         int r = (int) Math.ceil(cfg.optimalMiningRange);
-        BlockPos playerBlock = mc.player.getBlockPos();
+        BlockPos playerBlock = mc.player.blockPosition();
         Vec3 lookDir = lookVector(yaw, pitch);
         double range = cfg.optimalMiningRange;
         double angleScale = range * (30.0 / Math.max(1.0, cfg.optimalMiningFov));
@@ -258,8 +258,8 @@ public class OptimalMiningHelper {
                     Vec3 aimPoint = findVisiblePoint(mc, eyePos, face, pos);
                     if (aimPoint == null) continue;
 
-                    var cr = mc.level.raycast(new ClipContext(eyePos, faceAimPoint(face),
-                        ClipContext.ShapeType.OUTLINE, ClipContext.FluidHandling.NONE, mc.player));
+                    var cr = mc.level.clip(new ClipContext(eyePos, faceAimPoint(face),
+                        ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
                     if (cr.getType() == HitResult.Type.BLOCK && !cr.getBlockPos().equals(pos)) continue;
 
                     double anglePenalty = (1.0 - dot) * angleScale;
@@ -287,8 +287,8 @@ public class OptimalMiningHelper {
         };
         net.minecraft.core.Direction expectedSide = normalToDirection(n);
         for (Vec3 pt : candidates) {
-            var hit = mc.level.raycast(new ClipContext(eye, pt,
-                ClipContext.ShapeType.OUTLINE, ClipContext.FluidHandling.NONE, mc.player));
+            var hit = mc.level.clip(new ClipContext(eye, pt,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             if (!hit.getBlockPos().equals(targetPos)) continue;
             if (expectedSide != null && ((net.minecraft.world.phys.BlockHitResult) hit).getSide() != expectedSide) continue;

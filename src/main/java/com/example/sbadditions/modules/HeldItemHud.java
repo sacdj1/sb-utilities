@@ -59,7 +59,7 @@ public class HeldItemHud {
     }
 
     private static void renderHeldItem(GuiGraphicsExtractor ctx, Minecraft mc, SBAdditionsConfig cfg, DeltaTracker tickCounter) {
-        ItemStack stack = mc.player.getMainHandStack();
+        ItemStack stack = mc.player.getMainHandItem();
         if (stack.isEmpty()) return;
 
         float scale = cfg.heldItemHudScale <= 0 ? 1.0f : cfg.heldItemHudScale;
@@ -75,8 +75,8 @@ public class HeldItemHud {
             long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getGuiScale();
-            int     mx   = (int) (mc.mouseHandler.getX() / sc);
-            int     my   = (int) (mc.mouseHandler.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.xpos() / sc);
+            int     my   = (int) (mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.heldItemHudX && mx <= cfg.heldItemHudX + size
                         && my >= cfg.heldItemHudY && my <= cfg.heldItemHudY + size;
@@ -138,8 +138,8 @@ public class HeldItemHud {
             long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getGuiScale();
-            int     mx   = (int) (mc.mouseHandler.getX() / sc);
-            int     my   = (int) (mc.mouseHandler.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.xpos() / sc);
+            int     my   = (int) (mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.cooldownTimersHudX && mx <= cfg.cooldownTimersHudX + scaledW
                         && my >= cfg.cooldownTimersHudY && my <= cfg.cooldownTimersHudY + scaledH;
@@ -192,7 +192,7 @@ public class HeldItemHud {
                 int remainingTicks = endTick - currentTick;
                 if (remainingTicks <= 0) continue;
                 Item item = BuiltInRegistries.ITEM.getValue(e.getKey());
-                String name = item != null ? new ItemStack(item).getName().getString() : e.getKey().getPath();
+                String name = item != null ? new ItemStack(item).getHoverName().getString() : e.getKey().getPath();
                 active.add(new Active(name, remainingTicks / 20f));
             }
             active.sort((a, b) -> Float.compare(b.remainingSec(), a.remainingSec()));

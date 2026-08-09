@@ -113,7 +113,7 @@ public class DeployHelper {
 
         // Edge-detect the use key ourselves via isPressed() (not wasPressed()) so we don't
         // consume/interfere with vanilla's own press counter for actually using items.
-        boolean useKeyHeldNow = mc.options.useKey.isPressed();
+        boolean useKeyHeldNow = mc.options.keyUse.isPressed();
         boolean usedThisTick  = useKeyHeldNow && !useKeyHeldLastTick;
         useKeyHeldLastTick    = useKeyHeldNow;
 
@@ -150,7 +150,7 @@ public class DeployHelper {
             if (rule == null) continue;
 
             // A real use resyncs the timer to that moment and clears any pending nag.
-            if (usedThisTick && matches(mc.player.getMainHandStack(), rule.pattern())) {
+            if (usedThisTick && matches(mc.player.getMainHandItem(), rule.pattern())) {
                 lastUsedTick.put(raw, tickCounter);
                 alerted.remove(raw);
             }
@@ -191,7 +191,7 @@ public class DeployHelper {
 
     private static boolean matches(ItemStack stack, String pattern) {
         if (stack.isEmpty()) return false;
-        String displayName = stack.getName().getString().replaceAll("§.", "").toLowerCase();
+        String displayName = stack.getHoverName().getString().replaceAll("§.", "").toLowerCase();
         String normPat      = pattern.toLowerCase().replace('_', ' ');
         if (displayName.contains(normPat)) return true;
         String registryId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase();
@@ -247,8 +247,8 @@ public class DeployHelper {
             long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getGuiScale();
-            int     mx   = (int) (mc.mouseHandler.getX() / sc);
-            int     my   = (int) (mc.mouseHandler.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.xpos() / sc);
+            int     my   = (int) (mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.deployHelperHudX && mx <= cfg.deployHelperHudX + scaledW
                         && my >= cfg.deployHelperHudY && my <= cfg.deployHelperHudY + scaledH;

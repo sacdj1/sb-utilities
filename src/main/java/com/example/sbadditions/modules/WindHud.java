@@ -89,23 +89,23 @@ public class WindHud {
         // Proportional auto-aim based on ≈ position.
         if (cfg.windEnabled && cfg.windAutoAim && windFound && !darkGreen) {
             if ((!cfg.windOnlyCrouching || mc.player.isShiftKeyDown())
-                    && (!cfg.windOnlyBreaking || mc.options.attackKey.isPressed())) {
-                mc.player.setYaw(mc.player.getYRot() + (float)(windOffset * cfg.windAutoSpeed));
+                    && (!cfg.windOnlyBreaking || mc.options.keyAttack.isPressed())) {
+                mc.player.setYRot(mc.player.getYRot() + (float)(windOffset * cfg.windAutoSpeed));
             }
         }
 
         // Constant-speed arrow auto-aim — direction from ‹/› symbols, falls back to ≈ offset.
         if (cfg.windEnabled && cfg.windArrowAutoAim
                 && !(cfg.windArrowOnlyCrouching && !mc.player.isShiftKeyDown())
-                && !(cfg.windArrowOnlyBreaking  && !mc.options.attackKey.isPressed())) {
+                && !(cfg.windArrowOnlyBreaking  && !mc.options.keyAttack.isPressed())) {
             boolean goLeft  = arrowLeft  && !arrowRight;
             boolean goRight = arrowRight && !arrowLeft;
             if (!goLeft && !goRight && windFound && !darkGreen) {
                 goLeft  = windOffset < -0.05f;
                 goRight = windOffset >  0.05f;
             }
-            if (goLeft)  mc.player.setYaw(mc.player.getYRot() - (float) cfg.windArrowAutoSpeed);
-            if (goRight) mc.player.setYaw(mc.player.getYRot() + (float) cfg.windArrowAutoSpeed);
+            if (goLeft)  mc.player.setYRot(mc.player.getYRot() - (float) cfg.windArrowAutoSpeed);
+            if (goRight) mc.player.setYRot(mc.player.getYRot() + (float) cfg.windArrowAutoSpeed);
         }
     }
 
@@ -168,14 +168,14 @@ public class WindHud {
 
     private static String findLine(Minecraft mc, String search) {
         Scoreboard sb  = mc.level.getScoreboard();
-        Objective obj = sb.getObjectiveForSlot(DisplaySlot.SIDEBAR);
+        Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (obj == null) return null;
-        for (var entry : sb.getScoreboardEntries(obj)) {
-            if (entry.hidden()) continue;
+        for (var entry : sb.listPlayerScores(obj)) {
+            if (entry.isHidden()) continue;
             String name = entry.owner();
-            PlayerTeam   team = sb.getScoreHolderTeam(name);
+            PlayerTeam   team = sb.getPlayersTeam(name);
             String raw  = team != null
-                    ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                    ? team.getPlayerPrefix().getString() + name + team.getPlayerSuffix().getString()
                     : name;
             if (stripCodes(raw).contains(search)) return raw;
         }
@@ -213,14 +213,14 @@ public class WindHud {
      */
     private static String findLinePua(Minecraft mc) {
         Scoreboard sb = mc.level.getScoreboard();
-        Objective obj = sb.getObjectiveForSlot(DisplaySlot.SIDEBAR);
+        Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (obj == null) return null;
-        for (var entry : sb.getScoreboardEntries(obj)) {
-            if (entry.hidden()) continue;
+        for (var entry : sb.listPlayerScores(obj)) {
+            if (entry.isHidden()) continue;
             String name = entry.owner();
-            PlayerTeam   team = sb.getScoreHolderTeam(name);
+            PlayerTeam   team = sb.getPlayersTeam(name);
             String raw  = team != null
-                    ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                    ? team.getPlayerPrefix().getString() + name + team.getPlayerSuffix().getString()
                     : name;
             String plain = stripCodes(raw);
             boolean hasPua = false;

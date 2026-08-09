@@ -78,13 +78,13 @@ public class CreeperWarning {
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Creeper creeper)) continue;
-            if (entity.squaredDistanceTo(mc.player) > rangeSq) continue;
+            if (entity.distanceToSqr(mc.player) > rangeSq) continue;
             // SkyBlock creepers are frequently invisible-base entities with the real visual handled
             // separately — warning about something not visibly there reads as a false positive, so
             // only actually-visible creepers warn.
             if (creeper.isInvisible()) continue;
 
-            UUID id = entity.getUuid();
+            UUID id = entity.getUUID();
 
             // isIgnited() alone only reflects an EXTERNALLY lit creeper (flint and steel/campfire)
             // — a creeper's natural proximity-triggered fuse (the hissing/pulsing countdown most

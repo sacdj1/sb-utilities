@@ -62,7 +62,7 @@ public class NoInteract {
 
         // ── No Break — left-click mining ──────────────────────────────────────
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
-            if (!world.isClient()) return InteractionResult.PASS;
+            if (!world.isClientSide()) return InteractionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noBreakEnabled) return InteractionResult.PASS;
             net.minecraft.world.level.block.Block blk = world.getBlockState(pos).getBlock();
@@ -70,7 +70,7 @@ public class NoInteract {
             String blockName = blk.getName().getString().toLowerCase();
             if (isBreakActive(Minecraft.getInstance(), cfg) && shouldBreakBlock(blockId, blockName, cfg))
                 return InteractionResult.FAIL;
-            if (matchesRule(blockId, blockName, player.getMainHandStack(), cfg.noBreakRules))
+            if (matchesRule(blockId, blockName, player.getMainHandItem(), cfg.noBreakRules))
                 return InteractionResult.FAIL;
             return InteractionResult.PASS;
         });
@@ -78,26 +78,26 @@ public class NoInteract {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noBreakEnabled) return;
-            if (mc.player == null || mc.level == null || !mc.options.attackKey.isPressed()) return;
+            if (mc.player == null || mc.level == null || !mc.options.keyAttack.isPressed()) return;
             if (mc.hitResult instanceof BlockHitResult bhr) {
                 net.minecraft.world.level.block.Block blk = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
                 String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
                 String blockName = blk.getName().getString().toLowerCase();
                 boolean block = (isBreakActive(mc, cfg) && shouldBreakBlock(blockId, blockName, cfg))
-                             || matchesRule(blockId, blockName, mc.player.getMainHandStack(), cfg.noBreakRules);
+                             || matchesRule(blockId, blockName, mc.player.getMainHandItem(), cfg.noBreakRules);
                 if (block) mc.gameMode.cancelBlockBreaking();
             }
         });
 
         // ── No Interact — right-click interactions ────────────────────────────
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient()) return InteractionResult.PASS;
+            if (!world.isClientSide()) return InteractionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noInteractEnabled) return InteractionResult.PASS;
             net.minecraft.world.level.block.Block blk = world.getBlockState(hitResult.getBlockPos()).getBlock();
             String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
-            if (matchesRule(blockId, blockName, player.getMainHandStack(), cfg.noInteractRules))
+            if (matchesRule(blockId, blockName, player.getMainHandItem(), cfg.noInteractRules))
                 return InteractionResult.FAIL;
             if (!isInteractActive(Minecraft.getInstance(), cfg)) return InteractionResult.PASS;
             if (cfg.noInteractPreventAbility) return InteractionResult.FAIL;
@@ -106,7 +106,7 @@ public class NoInteract {
         });
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (!world.isClient()) return InteractionResult.PASS;
+            if (!world.isClientSide()) return InteractionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!isInteractActive(Minecraft.getInstance(), cfg) || !cfg.noInteractPreventAbility)
                 return InteractionResult.PASS;
@@ -114,7 +114,7 @@ public class NoInteract {
         });
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (!world.isClient()) return InteractionResult.PASS;
+            if (!world.isClientSide()) return InteractionResult.PASS;
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!isInteractActive(Minecraft.getInstance(), cfg) || !cfg.noInteractPreventAbility)
                 return InteractionResult.PASS;
@@ -169,7 +169,7 @@ public class NoInteract {
 
     private static boolean matchesToolName(ItemStack stack, List<String> patterns) {
         if (stack.isEmpty()) return false;
-        String displayName = stack.getName().getString().toLowerCase();
+        String displayName = stack.getHoverName().getString().toLowerCase();
         for (String p : patterns) {
             if (p != null && !p.isBlank() && displayName.contains(p.toLowerCase().replace('_', ' ')))
                 return true;

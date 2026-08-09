@@ -297,7 +297,7 @@ public class BlockHighlight {
         if (++ticksSinceScan < cfg.blockHighlightScanInterval) return;
         ticksSinceScan = 0;
 
-        final BlockPos center = mc.player.getBlockPos();
+        final BlockPos center = mc.player.blockPosition();
         final int r = cfg.blockHighlightUnlimitedScanRadius
             ? mc.options.getClampedViewDistance() * 16
             : cfg.blockHighlightScanRadius;
@@ -427,10 +427,10 @@ public class BlockHighlight {
         // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
         if (cfg.blockHighlightMeshMode) return;
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
-        PoseStack.Pose entry = matrices.peek();
+        PoseStack.Pose entry = matrices.last();
         net.minecraft.client.renderer.rendertype.RenderType layer = cfg.blockHighlightTintMode
             ? EspRenderer.tintLayer() : EspRenderer.highlightLayer();
         VertexConsumer buf = consumers.getBuffer(layer);

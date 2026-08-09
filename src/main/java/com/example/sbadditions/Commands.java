@@ -660,17 +660,17 @@ public class Commands {
                     if (mc.level == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No world.")); return 0; }
                     net.minecraft.world.scores.Scoreboard sb = mc.level.getScoreboard();
                     net.minecraft.world.scores.Objective obj =
-                            sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+                            sb.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
                     if (obj == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No sidebar scoreboard.")); return 0; }
                     ctx.getSource().sendFeedback(Component.literal("[Debug] Sidebar scoreboard lines (also written to the log):"));
                     LOGGER.info("[Debug] ==== Sidebar scoreboard dump ====");
                     int i = 0;
-                    for (var entry : sb.getScoreboardEntries(obj)) {
-                        if (entry.hidden()) continue;
+                    for (var entry : sb.listPlayerScores(obj)) {
+                        if (entry.isHidden()) continue;
                         String name = entry.owner();
-                        net.minecraft.world.scores.PlayerTeam team = sb.getScoreHolderTeam(name);
-                        String prefix = team != null ? team.getPrefix().getString() : "";
-                        String suffix = team != null ? team.getSuffix().getString() : "";
+                        net.minecraft.world.scores.PlayerTeam team = sb.getPlayersTeam(name);
+                        String prefix = team != null ? team.getPlayerPrefix().getString() : "";
+                        String suffix = team != null ? team.getPlayerSuffix().getString() : "";
                         String plain  = (prefix + name + suffix).replaceAll("§.", "");
                         String raw    = (prefix + name + suffix).replace("§", "[§]");
                         String codepoints = codepointDump(plain);
@@ -695,7 +695,7 @@ public class Commands {
                     if (target == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] Not looking at any entity.")); return 0; }
 
                     String typeId      = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
-                    String typeName    = target.getType().getName().getString();
+                    String typeName    = target.getType().getDescription().getString();
                     String displayName = target.getDisplayName().getString();
                     net.minecraft.network.chat.Component customText = target.getCustomName();
                     String customName  = customText != null ? customText.getString() : null;
@@ -706,7 +706,7 @@ public class Commands {
                         if (e == target) continue;
                         net.minecraft.network.chat.Component n = e.getCustomName();
                         if (n == null || n.getString().isBlank()) continue;
-                        if (e.squaredDistanceTo(target) > nearbyRangeSq) continue;
+                        if (e.distanceToSqr(target) > nearbyRangeSq) continue;
                         nearbyName = n.getString();
                         break;
                     }
@@ -868,7 +868,7 @@ public class Commands {
                             for (int i = 0; i < mc.player.getInventory().size(); i++) {
                                 var stack = mc.player.getInventory().getItem(i);
                                 if (stack.isEmpty()) continue;
-                                String norm = stack.getName().getString().replaceAll("§.", "")
+                                String norm = stack.getHoverName().getString().replaceAll("§.", "")
                                     .trim().toLowerCase().replace(' ', '_');
                                 if (norm.startsWith(prefix)) names.add(norm);
                             }
@@ -1130,14 +1130,14 @@ public class Commands {
             .then(ClientCommands.literal("export")
                 .executes(ctx -> {
                     String json = SBAdditionsConfig.exportJson();
-                    net.minecraft.client.Minecraft.getInstance().keyboard.setClipboard(json);
+                    net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(json);
                     ctx.getSource().sendFeedback(Component.literal(
                         "[Config] Copied your whole config to the clipboard (" + json.length() + " chars) — paste it anywhere to share it."));
                     return 1;
                 }))
             .then(ClientCommands.literal("import")
                 .executes(ctx -> {
-                    String json = net.minecraft.client.Minecraft.getInstance().keyboard.getClipboard();
+                    String json = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard();
                     if (json == null || json.isBlank()) {
                         ctx.getSource().sendFeedback(Component.literal("[Config] Clipboard is empty — copy a shared config first."));
                         return 0;

@@ -55,7 +55,7 @@ public class MenuThrottleDetector {
 
         if (cfg.menuThrottleSound) {
             AlertSound.play(cfg.menuThrottleSoundOverrideVolume, cfg.menuThrottleSoundVolumePercent,
-                cfg.menuThrottleSoundFile, net.minecraft.sounds.SoundEvents.ENTITY_VILLAGER_NO, "Menu Limit");
+                cfg.menuThrottleSoundFile, net.minecraft.sounds.SoundEvents.VILLAGER_NO, "Menu Limit");
         }
         // Not the vanilla action bar — Hypixel SkyBlock's own stat HUD already occupies that
         // slot and overwrites it every tick, making anything sent there invisible in practice.

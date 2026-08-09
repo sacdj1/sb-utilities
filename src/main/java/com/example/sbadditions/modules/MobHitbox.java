@@ -108,17 +108,17 @@ public class MobHitbox {
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity == mc.player) continue;
-            double distSq = entity.squaredDistanceTo(mc.player);
+            double distSq = entity.distanceToSqr(mc.player);
             if (distSq > rangeSq) continue;
 
-            String typeName    = stripCodes(entity.getType().getName().getString()).toLowerCase();
+            String typeName    = stripCodes(entity.getType().getDescription().getString()).toLowerCase();
             String displayName = stripCodes(entity.getDisplayName().getString()).toLowerCase();
             Component customText    = entity.getCustomName();
             String customName  = customText != null ? stripCodes(customText.getString()).toLowerCase() : "";
 
             String nearbyName = "";
             for (Entity ne : namedEntities) {
-                if (ne == entity || ne.squaredDistanceTo(entity) > nearbyNameRangeSq) continue;
+                if (ne == entity || ne.distanceToSqr(entity) > nearbyNameRangeSq) continue;
                 nearbyName = stripCodes(ne.getCustomName().getString()).toLowerCase();
                 break;
             }
@@ -158,10 +158,10 @@ public class MobHitbox {
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
-        PoseStack.Pose entry = matrices.peek();
+        PoseStack.Pose entry = matrices.last();
         VertexConsumer buf = consumers.getBuffer(EspRenderer.highlightLayer());
 
         float lw = cfg.mobHitboxLineWidth;

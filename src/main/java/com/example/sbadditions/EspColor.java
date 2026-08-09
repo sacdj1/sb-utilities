@@ -15,7 +15,7 @@ public final class EspColor {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
         ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
-        if (named != null && named.getColorValue() != null) return named.getColorValue();
+        if (named != null && named.getColor() != null) return named.getColor();
         try {
             return Integer.parseInt(t.replaceFirst("^(#|0x)", ""), 16) & 0xFFFFFF;
         } catch (NumberFormatException e) {
@@ -35,8 +35,8 @@ public final class EspColor {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
         ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
-        if (named != null && named.getColorValue() != null) {
-            return (clampByte(defaultAlpha) << 24) | named.getColorValue();
+        if (named != null && named.getColor() != null) {
+            return (clampByte(defaultAlpha) << 24) | named.getColor();
         }
         String hex = t.replaceFirst("^(#|0x)", "");
         try {

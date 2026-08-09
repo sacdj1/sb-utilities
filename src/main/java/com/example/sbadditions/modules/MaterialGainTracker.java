@@ -119,13 +119,13 @@ public class MaterialGainTracker {
         if (mc.screen instanceof AbstractContainerScreen<?> screen
                 && !SackScanner.looksLikeSackScreen(screen.getTitle())) {
             var handler = screen.getScreenHandler();
-            if (handler.syncId != lastContainerSyncId) {
-                lastContainerSyncId = handler.syncId;
+            if (handler.containerId != lastContainerSyncId) {
+                lastContainerSyncId = handler.containerId;
                 containerJustOpened = true;
             }
             for (int i = 0; i < handler.slots.size(); i++) {
                 var slot = handler.slots.get(i);
-                if (slot.inventory == mc.player.getInventory()) continue; // already counted via invOnlyByTier
+                if (slot.container == mc.player.getInventory()) continue; // already counted via invOnlyByTier
                 var stack = slot.getItem();
                 if (stack.isEmpty()) continue;
                 MaterialChains.Match match = MaterialChains.matchItem(chains, stack);

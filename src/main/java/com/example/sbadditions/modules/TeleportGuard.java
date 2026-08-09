@@ -134,13 +134,13 @@ public class TeleportGuard {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "teleport_guard"), TeleportGuard::onHudRender);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> lastJoinTick = tickCounter);
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (world.isClient() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
+            if (world.isClientSide() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
                 lastActionTick = tickCounter;
             }
             return InteractionResult.PASS;
         });
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (world.isClient() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
+            if (world.isClientSide() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
                 lastActionTick = tickCounter;
             }
             return InteractionResult.PASS;
@@ -154,7 +154,7 @@ public class TeleportGuard {
         // Some teleports are triggered by right-clicking an NPC (e.g. a fast-travel NPC) rather
         // than a held item or a command — nothing above catches that either.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (world.isClient() && entityMatchesTeleportPattern(entity)) {
+            if (world.isClientSide() && entityMatchesTeleportPattern(entity)) {
                 lastActionTick = tickCounter;
             }
             return InteractionResult.PASS;
@@ -342,15 +342,15 @@ public class TeleportGuard {
     private static String getSidebarText(Minecraft mc) {
         if (mc.level == null) return "";
         var sb = mc.level.getScoreboard();
-        var obj = sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+        var obj = sb.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
         if (obj == null) return "";
         StringBuilder result = new StringBuilder();
-        for (var entry : sb.getScoreboardEntries(obj)) {
-            if (entry.hidden()) continue;
+        for (var entry : sb.listPlayerScores(obj)) {
+            if (entry.isHidden()) continue;
             String name = entry.owner();
-            var team = sb.getScoreHolderTeam(name);
+            var team = sb.getPlayersTeam(name);
             String raw = team != null
-                ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                ? team.getPlayerPrefix().getString() + name + team.getPlayerSuffix().getString()
                 : name;
             result.append(raw.replaceAll("§.", "").toLowerCase()).append(' ');
         }
@@ -366,7 +366,7 @@ public class TeleportGuard {
      *  spawn platforms, obsidian generators) that blanket-matching it isn't something everyone would
      *  want on. */
     private static boolean standingOnPadBlock(Minecraft mc) {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         return matchesPadPattern(mc, feet) || matchesPadPattern(mc, feet.down());
     }
 
@@ -410,9 +410,9 @@ public class TeleportGuard {
      *  lastActionTick stale and the guard false-triggering on a legitimate off-hand AOTE/pearl use. */
     private static boolean heldItemMatchesTeleportPattern(Minecraft mc, net.minecraft.world.InteractionHand hand) {
         var stack = hand == net.minecraft.world.InteractionHand.OFF_HAND
-            ? mc.player.getOffhandItem() : mc.player.getMainHandStack();
+            ? mc.player.getOffhandItem() : mc.player.getMainHandItem();
         if (stack.isEmpty()) return false;
-        String name = stack.getName().getString().toLowerCase();
+        String name = stack.getHoverName().getString().toLowerCase();
         for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionItemPatterns) {
             if (pattern == null || pattern.isBlank()) continue;
             if (name.contains(pattern.toLowerCase().replace('_', ' '))) return true;
@@ -442,7 +442,7 @@ public class TeleportGuard {
      *  "teleport NPC" name every server/area shares, so this only does anything once a specific NPC
      *  is added. */
     private static boolean entityMatchesTeleportPattern(net.minecraft.world.entity.Entity entity) {
-        String typeName = entity.getType().getName().getString().toLowerCase();
+        String typeName = entity.getType().getDescription().getString().toLowerCase();
         String dispName = entity.getDisplayName() != null
             ? entity.getDisplayName().getString().replaceAll("§.", "").toLowerCase() : "";
         for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionNpcPatterns) {

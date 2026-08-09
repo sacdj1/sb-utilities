@@ -41,11 +41,11 @@ public class MaterialGoalScreen extends Screen {
 
         int formY = rowY + 16;
         chainField = new EditBox(font, this.width / 2 - 150, formY, 100, 20, Component.literal("chain"));
-        chainField.setPlaceholder(Component.literal("chain id"));
+        chainField.setHint(Component.literal("chain id"));
         tierField = new EditBox(font, this.width / 2 - 45, formY, 90, 20, Component.literal("tier"));
-        tierField.setPlaceholder(Component.literal("tier id"));
+        tierField.setHint(Component.literal("tier id"));
         amountField = new EditBox(font, this.width / 2 + 50, formY, 70, 20, Component.literal("amount"));
-        amountField.setPlaceholder(Component.literal("amount"));
+        amountField.setHint(Component.literal("amount"));
         addRenderableWidget(chainField);
         addRenderableWidget(tierField);
         addRenderableWidget(amountField);
@@ -60,9 +60,9 @@ public class MaterialGoalScreen extends Screen {
     }
 
     private void addGoal() {
-        String chain  = chainField.getText().trim();
-        String tier   = tierField.getText().trim();
-        String amount = amountField.getText().trim();
+        String chain  = chainField.getValue().trim();
+        String tier   = tierField.getValue().trim();
+        String amount = amountField.getValue().trim();
         if (chain.isEmpty() || tier.isEmpty() || amount.isEmpty()) return;
         double parsed;
         try {

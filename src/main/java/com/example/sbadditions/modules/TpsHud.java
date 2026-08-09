@@ -83,8 +83,8 @@ public class TpsHud {
             long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getGuiScale();
-            int     mx   = (int)(mc.mouseHandler.getX() / sc);
-            int     my   = (int)(mc.mouseHandler.getY() / sc);
+            int     mx   = (int)(mc.mouseHandler.xpos() / sc);
+            int     my   = (int)(mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.hudTpsX && mx <= cfg.hudTpsX + boxW
                         && my >= cfg.hudTpsY && my <= cfg.hudTpsY + boxH;

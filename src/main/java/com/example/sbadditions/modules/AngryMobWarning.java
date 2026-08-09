@@ -80,13 +80,13 @@ public class AngryMobWarning {
             // mobs (wolves, bees, zombified piglins, polar bears) via NeutralMob.
             if (!(entity instanceof Mob mob)) continue;
             if (!(entity instanceof Monster) && !(entity instanceof NeutralMob)) continue;
-            if (entity.squaredDistanceTo(mc.player) > rangeSq) continue;
+            if (entity.distanceToSqr(mc.player) > rangeSq) continue;
             // Custom SkyBlock mobs are sometimes an invisible base entity with the real visual
             // appearance handled separately — warning about something that isn't visibly there at
             // all reads as a false positive even when the underlying entity is technically real.
             if (cfg.angryMobWarningExcludeInvisible && mob.isInvisible()) continue;
 
-            UUID id = entity.getUuid();
+            UUID id = entity.getUUID();
             boolean targeting;
             if (entity instanceof NeutralMob angerable) {
                 // Real, synced anger state — no approximation needed for these.
@@ -142,7 +142,7 @@ public class AngryMobWarning {
         double rangeSq = cfg.angryMobWarningRange * cfg.angryMobWarningRange;
 
         for (Entity entity : snapshot) {
-            double distFraction = rangeSq > 0 ? Math.min(1.0, entity.squaredDistanceTo(mc.player) / rangeSq) : 0;
+            double distFraction = rangeSq > 0 ? Math.min(1.0, entity.distanceToSqr(mc.player) / rangeSq) : 0;
             int nr = 0xFF, ng = 0x33, nb = 0x33; // red up close
             int fr = 0xFF, fg = 0xCC, fb = 0x33; // yellow further out
             int r = (int) Math.round(nr + (fr - nr) * distFraction);

@@ -42,7 +42,7 @@ public class KillTracker {
     public static void init() {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (!(world instanceof net.minecraft.client.multiplayer.ClientLevel clientWorld)) return InteractionResult.PASS;
-            if (matchingKey(entity, clientWorld) != null) recentlyAttacked.put(entity.getUuid(), tickCounter);
+            if (matchingKey(entity, clientWorld) != null) recentlyAttacked.put(entity.getUUID(), tickCounter);
             return InteractionResult.PASS;
         });
 
@@ -57,7 +57,7 @@ public class KillTracker {
 
                 Entity entity = null;
                 for (Entity candidate : mc.level.entitiesForRendering()) {
-                    if (candidate.getUuid().equals(e.getKey())) { entity = candidate; break; }
+                    if (candidate.getUUID().equals(e.getKey())) { entity = candidate; break; }
                 }
                 if (entity == null) continue; // not found this tick (chunk edge, etc.) — still within window, keep waiting
                 if (!(entity instanceof LivingEntity living)) { it.remove(); continue; }
@@ -84,7 +84,7 @@ public class KillTracker {
         }
         if (keys.isEmpty()) return null;
 
-        String typeName    = stripCodes(entity.getType().getName().getString()).toLowerCase();
+        String typeName    = stripCodes(entity.getType().getDescription().getString()).toLowerCase();
         String displayName = stripCodes(entity.getDisplayName().getString()).toLowerCase();
         Component customText    = entity.getCustomName();
         String customName  = customText != null ? stripCodes(customText.getString()).toLowerCase() : "";
@@ -94,7 +94,7 @@ public class KillTracker {
             if (ne == entity) continue;
             Component n = ne.getCustomName();
             if (n == null || n.getString().isBlank()) continue;
-            if (ne.squaredDistanceTo(entity) > NEARBY_NAME_RANGE_SQ) continue;
+            if (ne.distanceToSqr(entity) > NEARBY_NAME_RANGE_SQ) continue;
             nearbyName = stripCodes(n.getString()).toLowerCase();
             break;
         }

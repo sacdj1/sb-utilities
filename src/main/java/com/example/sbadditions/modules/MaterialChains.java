@@ -79,7 +79,7 @@ public final class MaterialChains {
 
     public static Match matchItem(Map<String, Chain> chains, ItemStack stack) {
         if (stack.isEmpty()) return null;
-        String displayName = stripCodes(stack.getName().getString()).toLowerCase();
+        String displayName = stripCodes(stack.getHoverName().getString()).toLowerCase();
         for (Chain chain : chains.values()) {
             // Highest tier first: some raw-tier names (e.g. "Wheat") are a plain substring of
             // their own enchanted name ("Enchanted Wheat"), which would otherwise miscategorize

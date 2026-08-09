@@ -48,15 +48,15 @@ public class SackScanner {
         if (!looksLikeSackScreen(screen.getTitle())) return;
 
         AbstractContainerMenu handler = screen.getScreenHandler();
-        if (handler.syncId != lastSyncId) {
-            lastSyncId   = handler.syncId;
+        if (handler.containerId != lastSyncId) {
+            lastSyncId   = handler.containerId;
             lastSlotHash = 0;
         }
 
         int hash = 0;
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
-            if (slot.inventory == mc.player.getInventory()) continue;
+            if (slot.container == mc.player.getInventory()) continue;
             hash = hash * 31 + slot.getItem().hashCode();
         }
         if (hash == lastSlotHash) return;
@@ -75,7 +75,7 @@ public class SackScanner {
         Map<String, Double> scanTotals = new java.util.LinkedHashMap<>();
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
-            if (slot.inventory == mc.player.getInventory()) continue;
+            if (slot.container == mc.player.getInventory()) continue;
             ItemStack stack = slot.getItem();
             if (stack.isEmpty()) continue;
 
@@ -108,7 +108,7 @@ public class SackScanner {
 
     /** Reads the "Stored: N" style count off an item's lore/name, or -1 if none is present. */
     private static long parseStoredCount(ItemStack stack) {
-        Matcher m = STORED_PATTERN.matcher(MaterialChains.stripCodes(stack.getName().getString()));
+        Matcher m = STORED_PATTERN.matcher(MaterialChains.stripCodes(stack.getHoverName().getString()));
         if (m.find()) return parseLong(m.group(1));
 
         ItemLore lore = stack.get(DataComponents.LORE);

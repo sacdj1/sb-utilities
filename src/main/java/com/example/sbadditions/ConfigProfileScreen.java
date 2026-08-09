@@ -61,7 +61,7 @@ public class ConfigProfileScreen extends Screen {
 
         int formY = rowY + 16;
         nameField = new EditBox(font, leftX, formY, 200, 20, Component.literal("name"));
-        nameField.setPlaceholder(Component.literal("new / copy / rename target name"));
+        nameField.setHint(Component.literal("new / copy / rename target name"));
         nameField.setMaxLength(48);
         addRenderableWidget(nameField);
 
@@ -79,7 +79,7 @@ public class ConfigProfileScreen extends Screen {
     }
 
     private String targetName() {
-        return nameField.getText().trim();
+        return nameField.getValue().trim();
     }
 
     private void switchTo(String name) {
