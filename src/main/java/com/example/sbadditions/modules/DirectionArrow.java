@@ -35,8 +35,8 @@ final class DirectionArrow {
         // for a rough "which way to turn/tilt" indicator.
         double angleRad = Math.atan2(relativeYaw, -relativePitch);
 
-        int cx = mc.getWindow().getScaledWidth() / 2;
-        int cy = mc.getWindow().getScaledHeight() / 2;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
         int px = cx + (int) Math.round(Math.sin(angleRad) * radius);
         int py = cy - (int) Math.round(Math.cos(angleRad) * radius);
 

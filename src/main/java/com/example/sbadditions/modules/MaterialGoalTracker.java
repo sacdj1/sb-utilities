@@ -78,7 +78,7 @@ public class MaterialGoalTracker {
         if (mc.player == null) return out;
         var inv = mc.player.getInventory();
         for (int i = 0; i < inv.size(); i++) {
-            var stack = inv.getStack(i);
+            var stack = inv.getItem(i);
             if (stack.isEmpty()) continue;
             MaterialChains.Match match = MaterialChains.matchItem(chains, stack);
             if (match == null) continue;

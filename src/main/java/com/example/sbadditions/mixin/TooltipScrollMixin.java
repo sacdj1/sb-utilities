@@ -42,7 +42,7 @@ public abstract class TooltipScrollMixin {
         if (slot == null || !slot.hasStack()) return;
 
         TooltipScroll.noteSlot(slot);
-        List<Component> lines = this.getTooltipFromItem(slot.getStack());
+        List<Component> lines = this.getTooltipFromItem(slot.getItem());
         if (lines.size() <= 1) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -57,8 +57,8 @@ public abstract class TooltipScrollMixin {
 
         // Default: pan the whole tooltip block up instead of dropping lines — nothing is ever
         // hidden, scrolling just brings whatever ran off the bottom edge into view.
-        int lineHeight = mc.font.fontHeight + 2;
-        int screenHeight = mc.getWindow().getScaledHeight();
+        int lineHeight = mc.font.lineHeight + 2;
+        int screenHeight = mc.getWindow().getGuiScaledHeight();
         int visibleCapacity = Math.max(1, (screenHeight - y - 6) / lineHeight);
         int maxOffsetLines = Math.max(0, lines.size() - visibleCapacity);
         int offset = TooltipScroll.offset(maxOffsetLines);

@@ -66,15 +66,15 @@ public class HeldItemHud {
         int size = Math.round(16 * scale);
 
         if (cfg.heldItemHudX < 0 || cfg.heldItemHudY < 0) {
-            cfg.heldItemHudX = mc.getWindow().getScaledWidth() / 2 - size / 2;
-            cfg.heldItemHudY = mc.getWindow().getScaledHeight() / 2 + 20;
+            cfg.heldItemHudX = mc.getWindow().getGuiScaledWidth() / 2 - size / 2;
+            cfg.heldItemHudY = mc.getWindow().getGuiScaledHeight() / 2 + 20;
             SBAdditionsConfig.save();
         }
 
         if (cfg.hudEditMode && mc.screen == null) {
-            long    win  = mc.getWindow().getHandle();
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
+            double  sc   = mc.getWindow().getGuiScale();
             int     mx   = (int) (mc.mouseHandler.getX() / sc);
             int     my   = (int) (mc.mouseHandler.getY() / sc);
 
@@ -87,8 +87,8 @@ public class HeldItemHud {
                     itemDragOffsetY = my - cfg.heldItemHudY;
                     itemDragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.heldItemHudX = Math.max(0, Math.min(sw - size, (int) (mx - itemDragOffsetX)));
                 cfg.heldItemHudY = Math.max(0, Math.min(sh - size, (int) (my - itemDragOffsetY)));
             } else if (!down && itemDragging) {
@@ -119,25 +119,25 @@ public class HeldItemHud {
 
         var tr = mc.font;
         float scale = cfg.cooldownTimersHudScale <= 0 ? 1.0f : cfg.cooldownTimersHudScale;
-        int lineH = tr.fontHeight;
+        int lineH = tr.lineHeight;
         int padX = 5, padY = 4;
         int innerW = 0;
-        for (String l : lines) innerW = Math.max(innerW, tr.getWidth(l));
+        for (String l : lines) innerW = Math.max(innerW, tr.width(l));
         int boxW = innerW + padX * 2;
         int boxH = lineH * lines.size() + padY * 2 + (lines.size() - 1) * 2;
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
         if (cfg.cooldownTimersHudX < 0 || cfg.cooldownTimersHudY < 0) {
-            cfg.cooldownTimersHudX = mc.getWindow().getScaledWidth() / 2 - scaledW / 2;
-            cfg.cooldownTimersHudY = mc.getWindow().getScaledHeight() / 2 + 45;
+            cfg.cooldownTimersHudX = mc.getWindow().getGuiScaledWidth() / 2 - scaledW / 2;
+            cfg.cooldownTimersHudY = mc.getWindow().getGuiScaledHeight() / 2 + 45;
             SBAdditionsConfig.save();
         }
 
         if (cfg.hudEditMode && mc.screen == null) {
-            long    win  = mc.getWindow().getHandle();
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
+            double  sc   = mc.getWindow().getGuiScale();
             int     mx   = (int) (mc.mouseHandler.getX() / sc);
             int     my   = (int) (mc.mouseHandler.getY() / sc);
 
@@ -150,8 +150,8 @@ public class HeldItemHud {
                     timersDragOffsetY = my - cfg.cooldownTimersHudY;
                     timersDragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.cooldownTimersHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - timersDragOffsetX)));
                 cfg.cooldownTimersHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - timersDragOffsetY)));
             } else if (!down && timersDragging) {
@@ -191,7 +191,7 @@ public class HeldItemHud {
                 int endTick = (int) entry.getClass().getMethod("endTick").invoke(entry);
                 int remainingTicks = endTick - currentTick;
                 if (remainingTicks <= 0) continue;
-                Item item = BuiltInRegistries.ITEM.get(e.getKey());
+                Item item = BuiltInRegistries.ITEM.getValue(e.getKey());
                 String name = item != null ? new ItemStack(item).getName().getString() : e.getKey().getPath();
                 active.add(new Active(name, remainingTicks / 20f));
             }

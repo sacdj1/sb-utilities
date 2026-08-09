@@ -100,12 +100,12 @@ public class DeployHelper {
     }
 
     private static void onTick(Minecraft mc) {
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             SBAdditionsConfig.INSTANCE.deployHelperEnabled = !SBAdditionsConfig.INSTANCE.deployHelperEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Deploy Helper] " + (SBAdditionsConfig.INSTANCE.deployHelperEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Deploy Helper] " + (SBAdditionsConfig.INSTANCE.deployHelperEnabled ? "ON" : "OFF")));
         }
 
         tickCounter++;
@@ -184,7 +184,7 @@ public class DeployHelper {
 
     private static int findHotbarSlot(Minecraft mc, String pattern) {
         for (int i = 0; i < 9; i++) {
-            if (matches(mc.player.getInventory().getStack(i), pattern)) return i;
+            if (matches(mc.player.getInventory().getItem(i), pattern)) return i;
         }
         return -1;
     }
@@ -194,7 +194,7 @@ public class DeployHelper {
         String displayName = stack.getName().getString().replaceAll("§.", "").toLowerCase();
         String normPat      = pattern.toLowerCase().replace('_', ' ');
         if (displayName.contains(normPat)) return true;
-        String registryId = BuiltInRegistries.ITEM.getId(stack.getItem()).toString().toLowerCase();
+        String registryId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase();
         return registryId.contains(pattern.toLowerCase());
     }
 
@@ -234,19 +234,19 @@ public class DeployHelper {
 
         var tr = mc.font;
         float scale = cfg.deployHelperHudScale <= 0 ? 1.0f : cfg.deployHelperHudScale;
-        int lineH  = tr.fontHeight;
+        int lineH  = tr.lineHeight;
         int padX = 5, padY = 4;
         int innerW = 0;
-        for (String l : lines) innerW = Math.max(innerW, tr.getWidth(l));
+        for (String l : lines) innerW = Math.max(innerW, tr.width(l));
         int boxW = innerW + padX * 2;
         int boxH = lineH * lines.size() + padY * 2 + (lines.size() - 1) * 2;
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
         if (cfg.hudEditMode && mc.screen == null) {
-            long    win  = mc.getWindow().getHandle();
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
+            double  sc   = mc.getWindow().getGuiScale();
             int     mx   = (int) (mc.mouseHandler.getX() / sc);
             int     my   = (int) (mc.mouseHandler.getY() / sc);
 
@@ -259,8 +259,8 @@ public class DeployHelper {
                     dragOffsetY = my - cfg.deployHelperHudY;
                     dragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.deployHelperHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - dragOffsetX)));
                 cfg.deployHelperHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - dragOffsetY)));
             } else if (!down && dragging) {

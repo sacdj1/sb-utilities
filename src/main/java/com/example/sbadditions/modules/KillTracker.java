@@ -90,7 +90,7 @@ public class KillTracker {
         String customName  = customText != null ? stripCodes(customText.getString()).toLowerCase() : "";
 
         String nearbyName = "";
-        for (Entity ne : world.getEntities()) {
+        for (Entity ne : world.entitiesForRendering()) {
             if (ne == entity) continue;
             Component n = ne.getCustomName();
             if (n == null || n.getString().isBlank()) continue;

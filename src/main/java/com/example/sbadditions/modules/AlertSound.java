@@ -118,7 +118,7 @@ public class AlertSound {
         String path = customFile == null ? "" : customFile.trim();
         if (!path.isEmpty()) {
             Identifier vanillaId = Identifier.tryParse(path.contains(":") ? path : "minecraft:" + path);
-            if (vanillaId != null && BuiltInRegistries.SOUND_EVENT.get(vanillaId) != null) {
+            if (vanillaId != null && BuiltInRegistries.SOUND_EVENT.getValue(vanillaId) != null) {
                 try {
                     playVanillaSound(vanillaId, volumePercent, pan);
                     return;
@@ -353,6 +353,6 @@ public class AlertSound {
         Long last = lastWarnTick.get(msg);
         if (last != null && now - last < 30_000) return;
         lastWarnTick.put(msg, now);
-        mc.player.sendMessage(Component.literal(msg).formatted(ChatFormatting.RED), false);
+        mc.player.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
     }
 }

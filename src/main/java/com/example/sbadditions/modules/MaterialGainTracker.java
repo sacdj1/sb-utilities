@@ -126,7 +126,7 @@ public class MaterialGainTracker {
             for (int i = 0; i < handler.slots.size(); i++) {
                 var slot = handler.slots.get(i);
                 if (slot.inventory == mc.player.getInventory()) continue; // already counted via invOnlyByTier
-                var stack = slot.getStack();
+                var stack = slot.getItem();
                 if (stack.isEmpty()) continue;
                 MaterialChains.Match match = MaterialChains.matchItem(chains, stack);
                 if (match == null) continue;
@@ -198,9 +198,9 @@ public class MaterialGainTracker {
         if (gain <= MAX_PLAUSIBLE_TICK_GAIN) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null)
-            mc.player.sendMessage(net.minecraft.network.chat.Component.literal(
+            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                 "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
-                + " (likely a scan glitch, not a real gain)."), false);
+                + " (likely a scan glitch, not a real gain)."));
         return true;
     }
 

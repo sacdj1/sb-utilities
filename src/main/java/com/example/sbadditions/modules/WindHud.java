@@ -37,13 +37,13 @@ public class WindHud {
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (toggleKey.wasPressed()) {
+            while (toggleKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.windEnabled = !cfg.windEnabled;
                 SBAdditionsConfig.save();
                 if (mc.player != null)
-                    mc.player.sendMessage(
-                        Component.literal("[Wind] " + (cfg.windEnabled ? "ON" : "OFF")), true);
+                    mc.player.sendOverlayMessage(
+                        Component.literal("[Wind] " + (cfg.windEnabled ? "ON" : "OFF")));
             }
         });
 
@@ -113,8 +113,8 @@ public class WindHud {
         if (!SBAdditionsConfig.INSTANCE.windHudEnabled) return;
 
         Minecraft mc = Minecraft.getInstance();
-        int sw = mc.getWindow().getScaledWidth();
-        int sh = mc.getWindow().getScaledHeight();
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
         int cy = sh / 2 - 4;
 
         if (!windFound && !arrowLeft && !arrowRight) return;

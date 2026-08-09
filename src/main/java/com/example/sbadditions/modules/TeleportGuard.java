@@ -241,11 +241,11 @@ public class TeleportGuard {
             }
             if (cfg.teleportGuardAlert) {
                 mc.gui.setTitleTicks(2, 40, 10);
-                mc.gui.setTitle(Component.literal("⚠ UR BEING MACRO CHECKED ⚠").formatted(ChatFormatting.RED, ChatFormatting.BOLD));
-                mc.gui.setSubtitle(Component.literal("Act natural").formatted(ChatFormatting.YELLOW));
-                mc.player.sendMessage(Component.literal(
+                mc.gui.setTitle(Component.literal("⚠ UR BEING MACRO CHECKED ⚠").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                mc.gui.setSubtitle(Component.literal("Act natural").withStyle(ChatFormatting.YELLOW));
+                mc.player.sendSystemMessage(Component.literal(
                     "[SSBU] Your position/camera was just changed by the server — possible staff/macro check.")
-                    .formatted(ChatFormatting.YELLOW), false);
+                    .withStyle(ChatFormatting.YELLOW));
             }
         }
     }
@@ -258,8 +258,8 @@ public class TeleportGuard {
         if (mc.screen != null) return;
 
         String msg = String.format("UR BEING MACRO CHECKED — %.1fs", pauseTicksRemaining / 20.0);
-        int w = mc.font.getWidth(msg);
-        int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
+        int w = mc.font.width(msg);
+        int x = mc.getWindow().getGuiScaledWidth() / 2 - w / 2;
         int y = 20;
         ctx.fill(x - 6, y - 3, x + w + 6, y + 11, 0xA0770000);
         ctx.text(mc.font, msg, x, y, 0xFFFF5555, true);
@@ -310,18 +310,18 @@ public class TeleportGuard {
         boolean guardLive = isGuardActiveForIsland(area, cfg);
         if (onMining && !wasOnMiningIsland && !guardLive
                 && tickCounter - lastMiningWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
-            mc.player.sendMessage(Component.literal(
+            mc.player.sendSystemMessage(Component.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a mining island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
-                .formatted(ChatFormatting.GOLD), false);
+                .withStyle(ChatFormatting.GOLD));
             lastMiningWarnTick = tickCounter;
         }
         if (onFarming && !wasOnFarmingIsland && !guardLive
                 && tickCounter - lastFarmingWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
-            mc.player.sendMessage(Component.literal(
+            mc.player.sendSystemMessage(Component.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a farming island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
-                .formatted(ChatFormatting.GOLD), false);
+                .withStyle(ChatFormatting.GOLD));
             lastFarmingWarnTick = tickCounter;
         }
         wasOnMiningIsland  = onMining;
@@ -375,7 +375,7 @@ public class TeleportGuard {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (cfg.teleportGuardSuppressOnBedrock && blk == net.minecraft.world.level.block.Blocks.BEDROCK) return true;
         if (!cfg.teleportGuardSuppressOnPad) return false;
-        String blockId   = BuiltInRegistries.BLOCK.getId(blk).toString();
+        String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
         String blockName = blk.getName().getString().toLowerCase();
         for (String pattern : cfg.teleportGuardPadBlockPatterns) {
             if (pattern == null || pattern.isBlank()) continue;
@@ -476,7 +476,7 @@ public class TeleportGuard {
         if (changed) SBAdditionsConfig.save();
         Minecraft mc = Minecraft.getInstance();
         if (SBAdditionsConfig.INSTANCE.teleportGuardAlert && mc.player != null) {
-            mc.player.sendMessage(Component.literal("[SSBU] All clear.").formatted(ChatFormatting.GRAY), true);
+            mc.player.sendOverlayMessage(Component.literal("[SSBU] All clear.").withStyle(ChatFormatting.GRAY));
         }
     }
 }

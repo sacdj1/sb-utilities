@@ -58,16 +58,16 @@ public class MaterialGoalHud {
         }
 
         int innerW = BAR_W;
-        for (var row : rows) innerW = Math.max(innerW, tr.getWidth(row.label()));
+        for (var row : rows) innerW = Math.max(innerW, tr.width(row.label()));
         int boxW = innerW + padX * 2;
-        int boxH = ROW_H * rows.size() + padY * 2 + tr.fontHeight * rows.size();
+        int boxH = ROW_H * rows.size() + padY * 2 + tr.lineHeight * rows.size();
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
         if (cfg.hudEditMode && mc.screen == null) {
-            long    win  = mc.getWindow().getHandle();
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
+            double  sc   = mc.getWindow().getGuiScale();
             int     mx   = (int) (mc.mouseHandler.getX() / sc);
             int     my   = (int) (mc.mouseHandler.getY() / sc);
 
@@ -80,8 +80,8 @@ public class MaterialGoalHud {
                     dragOffsetY = my - cfg.materialGoalsHudY;
                     dragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.materialGoalsHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - dragOffsetX)));
                 cfg.materialGoalsHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - dragOffsetY)));
             } else if (!down && dragging) {
@@ -102,7 +102,7 @@ public class MaterialGoalHud {
         for (var row : rows) {
             String label = row.label() + " (" + (int) (row.fraction() * 100) + "%)";
             ctx.text(tr, label, padX, rowY, 0xFFFFFFFF, true);
-            rowY += tr.fontHeight + 1;
+            rowY += tr.lineHeight + 1;
 
             int barX = padX;
             int barY = rowY;

@@ -8,7 +8,7 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
@@ -385,7 +385,7 @@ public class Commands {
     public static void init() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
             dispatcher.register(
-                ClientCommandManager.literal("ssbu")
+                ClientCommands.literal("ssbu")
                     .executes(ctx -> {
                         openModMenu(null);
                         return 1;
@@ -469,7 +469,7 @@ public class Commands {
                     .then(profileBranch())
                     .then(configBranch())
                     .then(debugBranch())
-                    .then(ClientCommandManager.literal("devmode")
+                    .then(ClientCommands.literal("devmode")
                         .executes(ctx -> {
                             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                             cfg.devModeEnabled = !cfg.devModeEnabled;
@@ -485,13 +485,13 @@ public class Commands {
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> helpBranch() {
-        return ClientCommandManager.literal("help")
+        return ClientCommands.literal("help")
             .executes(ctx -> {
                 var src = ctx.getSource();
-                src.sendFeedback(Component.literal("=== SSBU Commands ===").formatted(ChatFormatting.GOLD));
+                src.sendFeedback(Component.literal("=== SSBU Commands ===").withStyle(ChatFormatting.GOLD));
 
                 src.sendFeedback(Component.literal("Pattern/rule lists — each supports: list, add <x>, remove <x>, set <x1> <x2> ..., clear")
-                    .formatted(ChatFormatting.YELLOW));
+                    .withStyle(ChatFormatting.YELLOW));
                 src.sendFeedback(Component.literal("  nobreak         blocks No Break prevents breaking"));
                 src.sendFeedback(Component.literal("  nobreakrule     per-tool No Break exceptions (block tool)"));
                 src.sendFeedback(Component.literal("  nointeract      blocks No Interact prevents right-clicking"));
@@ -504,7 +504,7 @@ public class Commands {
                 src.sendFeedback(Component.literal("  group           shared block-name aliases other lists can reference by name"));
                 src.sendFeedback(Component.literal("Run any of the above with no arguments to see its exact syntax."));
 
-                src.sendFeedback(Component.literal("Material Goals:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("Material Goals:").withStyle(ChatFormatting.YELLOW));
                 src.sendFeedback(Component.literal("  goal list                          show progress on active goals"));
                 src.sendFeedback(Component.literal("  goal add <chain> <tier> <amount>   set an absolute target"));
                 src.sendFeedback(Component.literal("  goal need <chain> <tier> <amount>  starts at 0/amount, ignores what you already have"));
@@ -514,14 +514,14 @@ public class Commands {
                 src.sendFeedback(Component.literal("  goal clear                         remove all goals"));
                 src.sendFeedback(Component.literal("  goal open                          open the Goal screen"));
 
-                src.sendFeedback(Component.literal("Settings:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("Settings:").withStyle(ChatFormatting.YELLOW));
                 src.sendFeedback(Component.literal("  <feature> config list | get <key> | set <key> <value>   e.g. /ssbu toolswap config set wildcard true"));
                 src.sendFeedback(Component.literal("  scalar-only features: wind, hud, throttle, invisplayer"));
                 src.sendFeedback(Component.literal("  config list | get <key> | set <key> <value>   the same " + CFG.size() + " keys, but global (dotted, e.g. toolswap.wildcard)"));
                 src.sendFeedback(Component.literal("  config export   copy your whole config to the clipboard, to share it"));
                 src.sendFeedback(Component.literal("  config import   load a config someone pasted into your clipboard"));
 
-                src.sendFeedback(Component.literal("Config Profiles:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("Config Profiles:").withStyle(ChatFormatting.YELLOW));
                 src.sendFeedback(Component.literal("  profile list                       show all profiles, active one marked"));
                 src.sendFeedback(Component.literal("  profile switch <name>              swap your whole settings to that profile"));
                 src.sendFeedback(Component.literal("  profile new <name>                 snapshot current settings as a new profile"));
@@ -531,11 +531,11 @@ public class Commands {
                 src.sendFeedback(Component.literal("  profile delete <name>              delete a profile (not the active one)"));
                 src.sendFeedback(Component.literal("  profile open                       open the Profiles screen (also Right Ctrl)"));
 
-                src.sendFeedback(Component.literal("Debug:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("Debug:").withStyle(ChatFormatting.YELLOW));
                 src.sendFeedback(Component.literal("  debug sb   dump the sidebar scoreboard (for diagnosing broken text/icon matching)"));
 
                 src.sendFeedback(Component.literal("Tip: Numpad 9 opens a quick clickable toggle panel for the main feature switches.")
-                    .formatted(ChatFormatting.GRAY));
+                    .withStyle(ChatFormatting.GRAY));
                 return 1;
             });
     }
@@ -543,14 +543,14 @@ public class Commands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> profileBranch() {
 
-        return ClientCommandManager.literal("profile")
+        return ClientCommands.literal("profile")
             .executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal(
                     "[Profiles] Usage: /ssbu profile <list|switch <name>|new <name>|newdefault <name>|copy <src> <dest>|rename <old> <new>|delete <name>|open>  "
                     + "— active: " + SBAdditionsConfig.INSTANCE.activeProfileName));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     List<String> names = ConfigProfiles.list();
                     String active = SBAdditionsConfig.INSTANCE.activeProfileName;
@@ -559,8 +559,8 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal((n.equalsIgnoreCase(active) ? "  > " : "    ") + n));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("switch")
-                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+            .then(ClientCommands.literal("switch")
+                .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
@@ -572,8 +572,8 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal(err != null ? "[Profiles] " + err : "[Profiles] Switched to '" + name + "'."));
                         return err != null ? 0 : 1;
                     })))
-            .then(ClientCommandManager.literal("new")
-                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+            .then(ClientCommands.literal("new")
+                .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         boolean ok = ConfigProfiles.createFromCurrent(name);
@@ -582,8 +582,8 @@ public class Commands {
                             : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
                         return ok ? 1 : 0;
                     })))
-            .then(ClientCommandManager.literal("newdefault")
-                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+            .then(ClientCommands.literal("newdefault")
+                .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         boolean ok = ConfigProfiles.createDefault(name);
@@ -592,14 +592,14 @@ public class Commands {
                             : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
                         return ok ? 1 : 0;
                     })))
-            .then(ClientCommandManager.literal("copy")
-                .then(ClientCommandManager.argument("source", StringArgumentType.word())
+            .then(ClientCommands.literal("copy")
+                .then(ClientCommands.argument("source", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("dest", StringArgumentType.greedyString())
+                    .then(ClientCommands.argument("dest", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String source = StringArgumentType.getString(ctx, "source");
                             String dest   = StringArgumentType.getString(ctx, "dest");
@@ -609,14 +609,14 @@ public class Commands {
                                 : "[Profiles] Copy failed — check the source exists and the destination name is free."));
                             return ok ? 1 : 0;
                         }))))
-            .then(ClientCommandManager.literal("rename")
-                .then(ClientCommandManager.argument("old", StringArgumentType.word())
+            .then(ClientCommands.literal("rename")
+                .then(ClientCommands.argument("old", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("new", StringArgumentType.greedyString())
+                    .then(ClientCommands.argument("new", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String oldName = StringArgumentType.getString(ctx, "old");
                             String newName = StringArgumentType.getString(ctx, "new");
@@ -626,8 +626,8 @@ public class Commands {
                                 : "[Profiles] Rename failed — check the source exists and the destination name is free."));
                             return ok ? 1 : 0;
                         }))))
-            .then(ClientCommandManager.literal("delete")
-                .then(ClientCommandManager.argument("name", StringArgumentType.greedyString())
+            .then(ClientCommands.literal("delete")
+                .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         ConfigProfiles.list().stream().filter(n -> n.toLowerCase().startsWith(prefix)).forEach(builder::suggest);
@@ -641,7 +641,7 @@ public class Commands {
                             : "[Profiles] Delete failed — can't delete the active profile (switch away first)."));
                         return ok ? 1 : 0;
                     })))
-            .then(ClientCommandManager.literal("open")
+            .then(ClientCommands.literal("open")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft.getInstance().setScreen(new ConfigProfileScreen());
                     return 1;
@@ -650,11 +650,11 @@ public class Commands {
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> debugBranch() {
-        return ClientCommandManager.literal("debug")
+        return ClientCommands.literal("debug")
             // Hidden (no tab-complete, no execution) unless /ssbu devmode is on — these are
             // internal troubleshooting tools, not something that needs to clutter normal usage.
             .requires(source -> SBAdditionsConfig.INSTANCE.devModeEnabled)
-            .then(ClientCommandManager.literal("sb")
+            .then(ClientCommands.literal("sb")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.level == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No world.")); return 0; }
@@ -687,14 +687,14 @@ public class Commands {
             // same "nearby entity's custom name" fallback those features already use (SkyBlock
             // mobs often carry their visible name on a separate invisible ArmorStand rather than
             // the mob's own name component).
-            .then(ClientCommandManager.literal("mob")
+            .then(ClientCommands.literal("mob")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.level == null || mc.player == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No world.")); return 0; }
                     net.minecraft.world.entity.Entity target = mc.crosshairPickEntity;
                     if (target == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] Not looking at any entity.")); return 0; }
 
-                    String typeId      = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getId(target.getType()).toString();
+                    String typeId      = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
                     String typeName    = target.getType().getName().getString();
                     String displayName = target.getDisplayName().getString();
                     net.minecraft.network.chat.Component customText = target.getCustomName();
@@ -746,13 +746,13 @@ public class Commands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> goalBranch() {
 
-        return ClientCommandManager.literal("goal")
+        return ClientCommands.literal("goal")
             .executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal(
                     "[Goals] Usage: /ssbu goal <list|add <chain> <tier> <amount>|need <chain> <tier> <amount>|quick <material> <amount>|remove <index>|sack <index> <true|false>|clear|open>"));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     var progress = MaterialGoalTracker.computeAll(mc);
@@ -769,8 +769,8 @@ public class Commands {
                     }
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("add")
-                .then(ClientCommandManager.argument("chain", StringArgumentType.word())
+            .then(ClientCommands.literal("add")
+                .then(ClientCommands.argument("chain", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).keySet().stream()
@@ -778,7 +778,7 @@ public class Commands {
                             .forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("tier", StringArgumentType.word())
+                    .then(ClientCommands.argument("tier", StringArgumentType.word())
                         .suggests((ctx, builder) -> {
                             String chainId = StringArgumentType.getString(ctx, "chain");
                             var chain = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).get(chainId);
@@ -788,7 +788,7 @@ public class Commands {
                                     if (t.id().toLowerCase().startsWith(prefix)) builder.suggest(t.id());
                             return builder.buildFuture();
                         })
-                        .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                        .then(ClientCommands.argument("amount", DoubleArgumentType.doubleArg(0))
                             .executes(ctx -> {
                                 String chain  = StringArgumentType.getString(ctx, "chain");
                                 String tier   = StringArgumentType.getString(ctx, "tier");
@@ -800,8 +800,8 @@ public class Commands {
                                     "[Goals] Added: " + chain + " (" + tier + ") x" + amount));
                                 return 1;
                             })))))
-            .then(ClientCommandManager.literal("need")
-                .then(ClientCommandManager.argument("chain", StringArgumentType.word())
+            .then(ClientCommands.literal("need")
+                .then(ClientCommands.argument("chain", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).keySet().stream()
@@ -809,7 +809,7 @@ public class Commands {
                             .forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("tier", StringArgumentType.word())
+                    .then(ClientCommands.argument("tier", StringArgumentType.word())
                         .suggests((ctx, builder) -> {
                             String chainId = StringArgumentType.getString(ctx, "chain");
                             var chain = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains).get(chainId);
@@ -819,7 +819,7 @@ public class Commands {
                                     if (t.id().toLowerCase().startsWith(prefix)) builder.suggest(t.id());
                             return builder.buildFuture();
                         })
-                        .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                        .then(ClientCommands.argument("amount", DoubleArgumentType.doubleArg(0))
                             .executes(ctx -> {
                                 String chainId = StringArgumentType.getString(ctx, "chain");
                                 String tierId  = StringArgumentType.getString(ctx, "tier");
@@ -853,8 +853,8 @@ public class Commands {
                                     chainId, tierId, need, MaterialChains.fromBase(chain, tierId, baseline))));
                                 return 1;
                             })))))
-            .then(ClientCommandManager.literal("quick")
-                .then(ClientCommandManager.argument("material", StringArgumentType.string())
+            .then(ClientCommands.literal("quick")
+                .then(ClientCommands.argument("material", StringArgumentType.string())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
@@ -866,7 +866,7 @@ public class Commands {
                         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                         if (mc.player != null) {
                             for (int i = 0; i < mc.player.getInventory().size(); i++) {
-                                var stack = mc.player.getInventory().getStack(i);
+                                var stack = mc.player.getInventory().getItem(i);
                                 if (stack.isEmpty()) continue;
                                 String norm = stack.getName().getString().replaceAll("§.", "")
                                     .trim().toLowerCase().replace(' ', '_');
@@ -876,7 +876,7 @@ public class Commands {
                         names.forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                    .then(ClientCommands.argument("amount", DoubleArgumentType.doubleArg(0))
                         .executes(ctx -> {
                             String material = StringArgumentType.getString(ctx, "material").toLowerCase().replace(' ', '_');
                             double need = DoubleArgumentType.getDouble(ctx, "amount");
@@ -903,8 +903,8 @@ public class Commands {
                                 material, need, MaterialChains.fromBase(chain, "base", baseline))));
                             return 1;
                         }))))
-            .then(ClientCommandManager.literal("remove")
-                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+            .then(ClientCommands.literal("remove")
+                .then(ClientCommands.argument("index", IntegerArgumentType.integer(0))
                     .suggests((ctx, builder) -> {
                         List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
                         for (int i = 0; i < goals.size(); i++) {
@@ -925,7 +925,7 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[Goals] Removed: " + removed));
                         return 1;
                     })))
-            .then(ClientCommandManager.literal("clear")
+            .then(ClientCommands.literal("clear")
                 .executes(ctx -> {
                     int count = SBAdditionsConfig.INSTANCE.materialGoals.size();
                     SBAdditionsConfig.INSTANCE.materialGoals.clear();
@@ -933,8 +933,8 @@ public class Commands {
                     ctx.getSource().sendFeedback(Component.literal("[Goals] Cleared " + count + " goal(s)."));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("sack")
-                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+            .then(ClientCommands.literal("sack")
+                .then(ClientCommands.argument("index", IntegerArgumentType.integer(0))
                     .suggests((ctx, builder) -> {
                         List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
                         for (int i = 0; i < goals.size(); i++) {
@@ -944,7 +944,7 @@ public class Commands {
                         }
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("enabled", BoolArgumentType.bool())
+                    .then(ClientCommands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> {
                             int index = IntegerArgumentType.getInteger(ctx, "index");
                             boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
@@ -966,7 +966,7 @@ public class Commands {
                                 "[Goals] " + g.chainId() + " (" + g.tierId() + ") sack tracking: " + (enabled ? "ON" : "OFF")));
                             return 1;
                         }))))
-            .then(ClientCommandManager.literal("resetdata")
+            .then(ClientCommands.literal("resetdata")
                 .executes(ctx -> {
                     SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                     cfg.materialSackBase.clear();
@@ -993,7 +993,7 @@ public class Commands {
                         + "active goal's progress now start from 0. Open your sacks again to rebuild live tracking."));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("open")
+            .then(ClientCommands.literal("open")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft.getInstance().setScreen(new MaterialGoalScreen());
                     return 1;
@@ -1006,7 +1006,7 @@ public class Commands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> statGoalBranch() {
 
-        return ClientCommandManager.literal("statgoal")
+        return ClientCommands.literal("statgoal")
             .executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal(
                     "[Stat Goals] Usage: /ssbu statgoal <list|add <statKey> <amount>|remove <index>|clear>  "
@@ -1015,7 +1015,7 @@ public class Commands {
                     + "whenever a matching mob you attacked dies)"));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     var progress = StatGoalTracker.computeAll();
                     if (progress.isEmpty()) {
@@ -1030,14 +1030,14 @@ public class Commands {
                     }
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("add")
-                .then(ClientCommandManager.argument("statKey", StringArgumentType.word())
+            .then(ClientCommands.literal("add")
+                .then(ClientCommands.argument("statKey", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         if ("kill_".startsWith(prefix) || prefix.startsWith("kill_")) builder.suggest("kill_");
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("amount", DoubleArgumentType.doubleArg(0))
+                    .then(ClientCommands.argument("amount", DoubleArgumentType.doubleArg(0))
                         .executes(ctx -> {
                             String statKey = StringArgumentType.getString(ctx, "statKey").toLowerCase();
                             double amount  = DoubleArgumentType.getDouble(ctx, "amount");
@@ -1046,8 +1046,8 @@ public class Commands {
                             ctx.getSource().sendFeedback(Component.literal("[Stat Goals] Added: " + statKey + " x" + amount));
                             return 1;
                         }))))
-            .then(ClientCommandManager.literal("remove")
-                .then(ClientCommandManager.argument("index", IntegerArgumentType.integer(0))
+            .then(ClientCommands.literal("remove")
+                .then(ClientCommands.argument("index", IntegerArgumentType.integer(0))
                     .executes(ctx -> {
                         int index = IntegerArgumentType.getInteger(ctx, "index");
                         List<String> goals = SBAdditionsConfig.INSTANCE.statGoals;
@@ -1060,7 +1060,7 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[Stat Goals] Removed: " + removed));
                         return 1;
                     })))
-            .then(ClientCommandManager.literal("clear")
+            .then(ClientCommands.literal("clear")
                 .executes(ctx -> {
                     SBAdditionsConfig.INSTANCE.statGoals.clear();
                     SBAdditionsConfig.save();
@@ -1072,21 +1072,21 @@ public class Commands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> configBranch() {
 
-        return ClientCommandManager.literal("config")
+        return ClientCommands.literal("config")
             .executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal(
                     "[Config] Usage: /ssbu config <list|get <key>|set <key> <value>|export|import>  (" + CFG.size() + " keys)"));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     ctx.getSource().sendFeedback(Component.literal("[Config] All settings:"));
                     CFG.forEach((k, ce) ->
                         ctx.getSource().sendFeedback(Component.literal("  " + k + " = " + ce.getter().get())));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("get")
-                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+            .then(ClientCommands.literal("get")
+                .then(ClientCommands.argument("key", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         CFG.keySet().stream().filter(k -> k.startsWith(prefix)).forEach(builder::suggest);
@@ -1102,14 +1102,14 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[Config] " + key + " = " + ce.getter().get()));
                         return 1;
                     })))
-            .then(ClientCommandManager.literal("set")
-                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+            .then(ClientCommands.literal("set")
+                .then(ClientCommands.argument("key", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String prefix = builder.getRemaining().toLowerCase();
                         CFG.keySet().stream().filter(k -> k.startsWith(prefix)).forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("value", StringArgumentType.greedyString())
+                    .then(ClientCommands.argument("value", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String key = StringArgumentType.getString(ctx, "key");
                             String val = StringArgumentType.getString(ctx, "value");
@@ -1127,7 +1127,7 @@ public class Commands {
                             ctx.getSource().sendFeedback(Component.literal("[Config] " + key + " = " + ce.getter().get()));
                             return 1;
                         }))))
-            .then(ClientCommandManager.literal("export")
+            .then(ClientCommands.literal("export")
                 .executes(ctx -> {
                     String json = SBAdditionsConfig.exportJson();
                     net.minecraft.client.Minecraft.getInstance().keyboard.setClipboard(json);
@@ -1135,7 +1135,7 @@ public class Commands {
                         "[Config] Copied your whole config to the clipboard (" + json.length() + " chars) — paste it anywhere to share it."));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("import")
+            .then(ClientCommands.literal("import")
                 .executes(ctx -> {
                     String json = net.minecraft.client.Minecraft.getInstance().keyboard.getClipboard();
                     if (json == null || json.isBlank()) {
@@ -1166,22 +1166,22 @@ public class Commands {
         var scoped = new LinkedHashMap<String, CE>();
         CFG.forEach((k, ce) -> { if (k.startsWith(dotPrefix)) scoped.put(k.substring(dotPrefix.length()), ce); });
 
-        return ClientCommandManager.literal("config")
+        return ClientCommands.literal("config")
             .executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal(
                     "[" + featureName + "] Usage: /ssbu " + featureName + " config <list|get <key>|set <key> <value>>  ("
                         + scoped.size() + " keys)"));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] Settings:"));
                     scoped.forEach((k, ce) ->
                         ctx.getSource().sendFeedback(Component.literal("  " + k + " = " + ce.getter().get())));
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("get")
-                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+            .then(ClientCommands.literal("get")
+                .then(ClientCommands.argument("key", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String p = builder.getRemaining().toLowerCase();
                         scoped.keySet().stream().filter(k -> k.startsWith(p)).forEach(builder::suggest);
@@ -1198,14 +1198,14 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
                         return 1;
                     })))
-            .then(ClientCommandManager.literal("set")
-                .then(ClientCommandManager.argument("key", StringArgumentType.word())
+            .then(ClientCommands.literal("set")
+                .then(ClientCommands.argument("key", StringArgumentType.word())
                     .suggests((ctx, builder) -> {
                         String p = builder.getRemaining().toLowerCase();
                         scoped.keySet().stream().filter(k -> k.startsWith(p)).forEach(builder::suggest);
                         return builder.buildFuture();
                     })
-                    .then(ClientCommandManager.argument("value", StringArgumentType.greedyString())
+                    .then(ClientCommands.argument("value", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String key = StringArgumentType.getString(ctx, "key");
                             String val = StringArgumentType.getString(ctx, "value");
@@ -1231,7 +1231,7 @@ public class Commands {
      *  global /ssbu config or ModMenu. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> configOnlyBranch(String name) {
-        return ClientCommandManager.literal(name)
+        return ClientCommands.literal(name)
             .executes(ctx -> {
                 openModMenu(CATEGORY_FOR_COMMAND.get(name));
                 ctx.getSource().sendFeedback(Component.literal(
@@ -1251,7 +1251,7 @@ public class Commands {
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
             String name, java.util.function.Supplier<List<String>> listGetter, String label, String formatHint) {
 
-        return ClientCommandManager.literal(name)
+        return ClientCommands.literal(name)
             .executes(ctx -> {
                 openModMenu(CATEGORY_FOR_COMMAND.get(name));
                 ctx.getSource().sendFeedback(Component.literal("[" + label + "] Usage: /ssbu " + name
@@ -1260,7 +1260,7 @@ public class Commands {
                 if (formatHint != null) ctx.getSource().sendFeedback(Component.literal("  Format: " + formatHint));
                 return 1;
             })
-            .then(ClientCommandManager.literal("list")
+            .then(ClientCommands.literal("list")
                 .executes(ctx -> {
                     List<String> list = listGetter.get();
                     if (list.isEmpty()) {
@@ -1272,13 +1272,13 @@ public class Commands {
                     }
                     return 1;
                 }))
-            .then(ClientCommandManager.literal("add")
+            .then(ClientCommands.literal("add")
                 // Bare "add <pattern...>" — takes the whole typed line as one raw entry, same as
                 // before. Already works for "pattern color" and "pattern color outlineColor" too
                 // (buildPatterns parses any list entry the same way regardless of how it was added),
                 // the two explicit modes below just validate the color token(s) up front and build
                 // the line for you instead of needing to type the exact syntax by hand.
-                .then(ClientCommandManager.argument("pattern", StringArgumentType.greedyString())
+                .then(ClientCommands.argument("pattern", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                         List<String> list = listGetter.get();
@@ -1294,9 +1294,9 @@ public class Commands {
                 // "add color mithril gold" — same as bare "add", spelled out explicitly so it reads
                 // clearly alongside "add outlined" below, and validates that the color token
                 // actually parses as a color before adding anything.
-                .then(ClientCommandManager.literal("color")
-                    .then(ClientCommandManager.argument("pattern", StringArgumentType.string())
-                        .then(ClientCommandManager.argument("color", StringArgumentType.string())
+                .then(ClientCommands.literal("color")
+                    .then(ClientCommands.argument("pattern", StringArgumentType.string())
+                        .then(ClientCommands.argument("color", StringArgumentType.string())
                             .executes(ctx -> {
                                 String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                                 String colorTok = StringArgumentType.getString(ctx, "color").trim();
@@ -1317,10 +1317,10 @@ public class Commands {
                             }))))
                 // "add outlined mithril gold black" — pattern + fill color + outline color, one
                 // entry at a time (see "set outlined" above for the bulk version).
-                .then(ClientCommandManager.literal("outlined")
-                    .then(ClientCommandManager.argument("pattern", StringArgumentType.string())
-                        .then(ClientCommandManager.argument("fillColor", StringArgumentType.string())
-                            .then(ClientCommandManager.argument("outlineColor", StringArgumentType.string())
+                .then(ClientCommands.literal("outlined")
+                    .then(ClientCommands.argument("pattern", StringArgumentType.string())
+                        .then(ClientCommands.argument("fillColor", StringArgumentType.string())
+                            .then(ClientCommands.argument("outlineColor", StringArgumentType.string())
                                 .executes(ctx -> {
                                     String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                                     String fillTok = StringArgumentType.getString(ctx, "fillColor").trim();
@@ -1344,8 +1344,8 @@ public class Commands {
                                     ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + entry));
                                     return 1;
                                 }))))))
-            .then(ClientCommandManager.literal("remove")
-                .then(ClientCommandManager.argument("pattern", StringArgumentType.greedyString())
+            .then(ClientCommands.literal("remove")
+                .then(ClientCommands.argument("pattern", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                         List<String> list = listGetter.get();
@@ -1357,11 +1357,11 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] Not found: " + pattern));
                         return 0;
                     })))
-            .then(ClientCommandManager.literal("set")
+            .then(ClientCommands.literal("set")
                 // Bare "set <patterns>" — plain whitespace-split list, no colors. Kept as the
                 // catch-all fallback alongside the two explicit modes below, which only kick in
                 // when the very next word is literally "list" or "color".
-                .then(ClientCommandManager.argument("patterns", StringArgumentType.greedyString())
+                .then(ClientCommands.argument("patterns", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
                         List<String> list = listGetter.get();
@@ -1373,8 +1373,8 @@ public class Commands {
                     }))
                 // "set list a b c" — same plain-token replace as bare "set", spelled out explicitly
                 // so it reads clearly alongside "set color" below.
-                .then(ClientCommandManager.literal("list")
-                    .then(ClientCommandManager.argument("patterns", StringArgumentType.greedyString())
+                .then(ClientCommands.literal("list")
+                    .then(ClientCommands.argument("patterns", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
                             List<String> list = listGetter.get();
@@ -1387,8 +1387,8 @@ public class Commands {
                 // "set color mithril gold prismarine 00ffff" — alternating pattern/color pairs,
                 // replacing the whole list with entries in the same "pattern color" format `add`
                 // already accepts on a single line — a bulk version of that.
-                .then(ClientCommandManager.literal("color")
-                    .then(ClientCommandManager.argument("pairs", StringArgumentType.greedyString())
+                .then(ClientCommands.literal("color")
+                    .then(ClientCommands.argument("pairs", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "pairs").trim().split("\\s+");
                             List<String> list = listGetter.get();
@@ -1416,8 +1416,8 @@ public class Commands {
                 // it's available on every list this same "set" branch already covers, the same as
                 // "list"/"color" above — most lists' own matching logic just ignores the extra
                 // trailing token(s) if that feature has no outline concept of its own.
-                .then(ClientCommandManager.literal("outlined")
-                    .then(ClientCommandManager.argument("triples", StringArgumentType.greedyString())
+                .then(ClientCommands.literal("outlined")
+                    .then(ClientCommands.argument("triples", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "triples").trim().split("\\s+");
                             List<String> list = listGetter.get();
@@ -1445,7 +1445,7 @@ public class Commands {
                             ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
                         }))))
-            .then(ClientCommandManager.literal("clear")
+            .then(ClientCommands.literal("clear")
                 .executes(ctx -> {
                     listGetter.get().clear();
                     SBAdditionsConfig.save();

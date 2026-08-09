@@ -44,11 +44,11 @@ public class StatusToast {
 
         var tr = mc.font;
         int padX = 6, padY = 4;
-        int boxW = tr.getWidth(message) + padX * 2;
-        int x = mc.getWindow().getScaledWidth() / 2 - boxW / 2;
+        int boxW = tr.width(message) + padX * 2;
+        int x = mc.getWindow().getGuiScaledWidth() / 2 - boxW / 2;
         int y = 30;
 
-        ctx.fill(x, y, x + boxW, y + tr.fontHeight + padY * 2, 0x90000000);
+        ctx.fill(x, y, x + boxW, y + tr.lineHeight + padY * 2, 0x90000000);
         ctx.text(tr, message, x + padX, y + padY, color, true);
     }
 }

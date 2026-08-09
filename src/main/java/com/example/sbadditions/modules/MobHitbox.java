@@ -61,12 +61,12 @@ public class MobHitbox {
         if (warnCooldownTicks > 0) warnCooldownTicks--;
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             cfg.mobHitboxEnabled = !cfg.mobHitboxEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Mob Hitbox] " + (cfg.mobHitboxEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Mob Hitbox] " + (cfg.mobHitboxEnabled ? "ON" : "OFF")));
         }
 
         if (mc.level == null || mc.player == null) { targets = List.of(); return; }

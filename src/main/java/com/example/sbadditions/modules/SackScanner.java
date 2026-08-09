@@ -57,7 +57,7 @@ public class SackScanner {
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
             if (slot.inventory == mc.player.getInventory()) continue;
-            hash = hash * 31 + slot.getStack().hashCode();
+            hash = hash * 31 + slot.getItem().hashCode();
         }
         if (hash == lastSlotHash) return;
         lastSlotHash = hash;
@@ -76,7 +76,7 @@ public class SackScanner {
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
             if (slot.inventory == mc.player.getInventory()) continue;
-            ItemStack stack = slot.getStack();
+            ItemStack stack = slot.getItem();
             if (stack.isEmpty()) continue;
 
             MaterialChains.Match match = MaterialChains.matchItem(chains, stack);

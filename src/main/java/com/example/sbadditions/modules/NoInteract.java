@@ -42,21 +42,21 @@ public class NoInteract {
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (breakToggleKey.wasPressed()) {
+            while (breakToggleKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.noBreakEnabled = !cfg.noBreakEnabled;
                 SBAdditionsConfig.save();
                 if (mc.player != null)
-                    mc.player.sendMessage(
-                        Component.literal("[No Break] " + (cfg.noBreakEnabled ? "ON" : "OFF")), true);
+                    mc.player.sendOverlayMessage(
+                        Component.literal("[No Break] " + (cfg.noBreakEnabled ? "ON" : "OFF")));
             }
-            while (interactToggleKey.wasPressed()) {
+            while (interactToggleKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.noInteractEnabled = !cfg.noInteractEnabled;
                 SBAdditionsConfig.save();
                 if (mc.player != null)
-                    mc.player.sendMessage(
-                        Component.literal("[No Interact] " + (cfg.noInteractEnabled ? "ON" : "OFF")), true);
+                    mc.player.sendOverlayMessage(
+                        Component.literal("[No Interact] " + (cfg.noInteractEnabled ? "ON" : "OFF")));
             }
         });
 
@@ -66,7 +66,7 @@ public class NoInteract {
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noBreakEnabled) return InteractionResult.PASS;
             net.minecraft.world.level.block.Block blk = world.getBlockState(pos).getBlock();
-            String blockId   = BuiltInRegistries.BLOCK.getId(blk).toString();
+            String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
             if (isBreakActive(Minecraft.getInstance(), cfg) && shouldBreakBlock(blockId, blockName, cfg))
                 return InteractionResult.FAIL;
@@ -81,7 +81,7 @@ public class NoInteract {
             if (mc.player == null || mc.level == null || !mc.options.attackKey.isPressed()) return;
             if (mc.hitResult instanceof BlockHitResult bhr) {
                 net.minecraft.world.level.block.Block blk = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
-                String blockId   = BuiltInRegistries.BLOCK.getId(blk).toString();
+                String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
                 String blockName = blk.getName().getString().toLowerCase();
                 boolean block = (isBreakActive(mc, cfg) && shouldBreakBlock(blockId, blockName, cfg))
                              || matchesRule(blockId, blockName, mc.player.getMainHandStack(), cfg.noBreakRules);
@@ -95,7 +95,7 @@ public class NoInteract {
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noInteractEnabled) return InteractionResult.PASS;
             net.minecraft.world.level.block.Block blk = world.getBlockState(hitResult.getBlockPos()).getBlock();
-            String blockId   = BuiltInRegistries.BLOCK.getId(blk).toString();
+            String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
             if (matchesRule(blockId, blockName, player.getMainHandStack(), cfg.noInteractRules))
                 return InteractionResult.FAIL;

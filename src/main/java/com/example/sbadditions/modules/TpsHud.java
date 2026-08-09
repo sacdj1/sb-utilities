@@ -69,20 +69,20 @@ public class TpsHud {
         String clockLine = cfg.hudClockEnabled
                          ? LocalTime.now().format(DateTimeFormatter.ofPattern(cfg.hudClock12Hour ? "hh:mm:ss a" : "HH:mm:ss")) : null;
 
-        int lineH  = mc.font.fontHeight;
+        int lineH  = mc.font.lineHeight;
         int padX   = 5, padY = 4;
-        int innerW = Math.max(mc.font.getWidth(tpsLine),
-                              mc.font.getWidth(pingLine));
-        if (fpsLine   != null) innerW = Math.max(innerW, mc.font.getWidth(fpsLine));
-        if (clockLine != null) innerW = Math.max(innerW, mc.font.getWidth(clockLine));
+        int innerW = Math.max(mc.font.width(tpsLine),
+                              mc.font.width(pingLine));
+        if (fpsLine   != null) innerW = Math.max(innerW, mc.font.width(fpsLine));
+        if (clockLine != null) innerW = Math.max(innerW, mc.font.width(clockLine));
         int lines  = 2 + (fpsLine != null ? 1 : 0) + (clockLine != null ? 1 : 0);
         int boxW   = innerW + padX * 2;
         int boxH   = lineH * lines + padY * 2 + (lines - 1) * 2;
 
         if (cfg.hudEditMode && mc.screen == null) {
-            long    win  = mc.getWindow().getHandle();
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
+            double  sc   = mc.getWindow().getGuiScale();
             int     mx   = (int)(mc.mouseHandler.getX() / sc);
             int     my   = (int)(mc.mouseHandler.getY() / sc);
 
@@ -95,8 +95,8 @@ public class TpsHud {
                     dragOffsetY = my - cfg.hudTpsY;
                     dragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.hudTpsX = Math.max(0, Math.min(sw - boxW, (int)(mx - dragOffsetX)));
                 cfg.hudTpsY = Math.max(0, Math.min(sh - boxH, (int)(my - dragOffsetY)));
             } else if (!down && dragging) {

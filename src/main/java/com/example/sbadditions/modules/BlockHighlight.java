@@ -239,7 +239,7 @@ public class BlockHighlight {
         BlockState state = world.getBlockState(pos);
         if (state.isAir()) return false;
         Block b = state.getBlock();
-        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b).toString();
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString();
         String name = b.getName().getString().toLowerCase();
         for (BlockPattern bp : patterns) {
             if (bp.pattern().isBlank()) continue;
@@ -250,12 +250,12 @@ public class BlockHighlight {
 
     private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             cfg.blockHighlightEnabled = !cfg.blockHighlightEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Block Highlight] " + (cfg.blockHighlightEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Block Highlight] " + (cfg.blockHighlightEnabled ? "ON" : "OFF")));
         }
 
         // Re-validated against ground truth right here, before it's ever visible — a scan can take
@@ -340,7 +340,7 @@ public class BlockHighlight {
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dy = -r; dy <= r; dy++) {
                         for (int dz = -r; dz <= r; dz++) {
-                            BlockPos pos = center.add(dx, dy, dz);
+                            BlockPos pos = center.offset(dx, dy, dz);
                             double bx = (pos.getX() + 0.5) - eyePos.x;
                             double by = (pos.getY() + 0.5) - eyePos.y;
                             double bz = (pos.getZ() + 0.5) - eyePos.z;
@@ -362,7 +362,7 @@ public class BlockHighlight {
                                 cached = blockMatchCache.get(b);
                             } else {
                                 cached = null; // stays null if nothing below matches — a real "no match" now
-                                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b).toString();
+                                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString();
                                 String name = b.getName().getString().toLowerCase();
                                 for (BlockPattern bp : patterns) {
                                     if (bp.pattern().isBlank()) continue;
@@ -379,12 +379,12 @@ public class BlockHighlight {
                 }
                 for (var e : matched.entrySet()) {
                     BlockPos pos = e.getKey();
-                    boolean nx = isExposedThrough(world, pos.add(-1, 0, 0));
-                    boolean px = isExposedThrough(world, pos.add( 1, 0, 0));
-                    boolean ny = isExposedThrough(world, pos.add( 0,-1, 0));
-                    boolean py = isExposedThrough(world, pos.add( 0, 1, 0));
-                    boolean nz = isExposedThrough(world, pos.add( 0, 0,-1));
-                    boolean pz = isExposedThrough(world, pos.add( 0, 0, 1));
+                    boolean nx = isExposedThrough(world, pos.offset(-1, 0, 0));
+                    boolean px = isExposedThrough(world, pos.offset( 1, 0, 0));
+                    boolean ny = isExposedThrough(world, pos.offset( 0,-1, 0));
+                    boolean py = isExposedThrough(world, pos.offset( 0, 1, 0));
+                    boolean nz = isExposedThrough(world, pos.offset( 0, 0,-1));
+                    boolean pz = isExposedThrough(world, pos.offset( 0, 0, 1));
                     // "Exposed" means at least one side isn't fully hidden by a solid neighbour —
                     // skip entirely if none are.
                     if (!(nx || px || ny || py || nz || pz)) continue;

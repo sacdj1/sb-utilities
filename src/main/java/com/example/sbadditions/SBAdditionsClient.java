@@ -70,7 +70,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (goalScreenKey.wasPressed()) {
+            while (goalScreenKey.consumeClick()) {
                 if (mc.screen == null) mc.setScreen(new MaterialGoalScreen());
             }
         });
@@ -82,25 +82,25 @@ public class SBAdditionsClient implements ClientModInitializer {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (configKey.wasPressed()) {
+            while (configKey.consumeClick()) {
                 if (mc.player == null) return;
                 SBAdditionsConfig c = SBAdditionsConfig.INSTANCE;
-                mc.player.sendMessage(Component.literal("=== SB Utilities — click to toggle ===").formatted(ChatFormatting.GOLD), false);
-                mc.player.sendMessage(row("Wind HUD",     "wind.enabled",            c.windEnabled)
-                    .append("  ").append(row("Tool Swap",    "toolswap.enabled",        c.toolSwapEnabled)), false);
-                mc.player.sendMessage(row("Weapon Swap",  "toolswap.weapon_enabled",  c.toolSwapWeaponEnabled)
-                    .append("  ").append(row("No Break",     "nobreak.enabled",         c.noBreakEnabled)), false);
-                mc.player.sendMessage(row("No Interact",  "nointeract.enabled",       c.noInteractEnabled)
-                    .append("  ").append(row("TPS HUD",      "hud.tps",                 c.hudTpsEnabled)), false);
-                mc.player.sendMessage(row("Material Goals", "goal.hud",              c.materialGoalsHudEnabled)
-                    .append("  ").append(row("Invis Nametags", "invisplayer.show_nametag", c.invisPlayerShowNameTag)), false);
-                mc.player.sendMessage(row("Mining Stall Detect", "toolswap.stall_detection", c.miningStallDetectionEnabled)
-                    .append("  ").append(row("Menu Limit Detect", "throttle.enabled", c.menuThrottleDetectionEnabled)), false);
-                mc.player.sendMessage(row("Block Highlight", "blockhighlight.enabled", c.blockHighlightEnabled)
-                    .append("  ").append(row("Deploy Helper", "deployhelper.enabled", c.deployHelperEnabled)), false);
-                mc.player.sendMessage(row("Creeper Warning", "creeperwarning.enabled", c.creeperWarningEnabled)
-                    .append("  ").append(row("Angry Mob Warning", "angrymob.enabled", c.angryMobWarningEnabled)), false);
-                mc.player.sendMessage(row("Mob Hitbox", "mob.enabled", c.mobHitboxEnabled), false);
+                mc.player.sendSystemMessage(Component.literal("=== SB Utilities — click to toggle ===").withStyle(ChatFormatting.GOLD));
+                mc.player.sendSystemMessage(row("Wind HUD",     "wind.enabled",            c.windEnabled)
+                    .append("  ").append(row("Tool Swap",    "toolswap.enabled",        c.toolSwapEnabled)));
+                mc.player.sendSystemMessage(row("Weapon Swap",  "toolswap.weapon_enabled",  c.toolSwapWeaponEnabled)
+                    .append("  ").append(row("No Break",     "nobreak.enabled",         c.noBreakEnabled)));
+                mc.player.sendSystemMessage(row("No Interact",  "nointeract.enabled",       c.noInteractEnabled)
+                    .append("  ").append(row("TPS HUD",      "hud.tps",                 c.hudTpsEnabled)));
+                mc.player.sendSystemMessage(row("Material Goals", "goal.hud",              c.materialGoalsHudEnabled)
+                    .append("  ").append(row("Invis Nametags", "invisplayer.show_nametag", c.invisPlayerShowNameTag)));
+                mc.player.sendSystemMessage(row("Mining Stall Detect", "toolswap.stall_detection", c.miningStallDetectionEnabled)
+                    .append("  ").append(row("Menu Limit Detect", "throttle.enabled", c.menuThrottleDetectionEnabled)));
+                mc.player.sendSystemMessage(row("Block Highlight", "blockhighlight.enabled", c.blockHighlightEnabled)
+                    .append("  ").append(row("Deploy Helper", "deployhelper.enabled", c.deployHelperEnabled)));
+                mc.player.sendSystemMessage(row("Creeper Warning", "creeperwarning.enabled", c.creeperWarningEnabled)
+                    .append("  ").append(row("Angry Mob Warning", "angrymob.enabled", c.angryMobWarningEnabled)));
+                mc.player.sendSystemMessage(row("Mob Hitbox", "mob.enabled", c.mobHitboxEnabled));
             }
         });
 
@@ -111,7 +111,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (profileScreenKey.wasPressed()) {
+            while (profileScreenKey.consumeClick()) {
                 if (mc.screen == null) mc.setScreen(new ConfigProfileScreen());
             }
         });
@@ -123,14 +123,14 @@ public class SBAdditionsClient implements ClientModInitializer {
             new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (hudEditKey.wasPressed()) {
+            while (hudEditKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.hudEditMode = !cfg.hudEditMode;
                 SBAdditionsConfig.save();
                 if (mc.screen == null && !cfg.hudEditMode) mc.mouseHandler.lockCursor();
                 if (mc.player != null)
-                    mc.player.sendMessage(Component.literal(
-                        "[HUD Edit Mode] " + (cfg.hudEditMode ? "ON — drag any HUD element with the mouse" : "OFF")), true);
+                    mc.player.sendOverlayMessage(Component.literal(
+                        "[HUD Edit Mode] " + (cfg.hudEditMode ? "ON — drag any HUD element with the mouse" : "OFF")));
             }
             // Dragging HUD elements needs an actual free-moving cursor, not the normal in-game
             // grabbed/hidden mouse (which just rotates the camera) — vanilla re-grabs the cursor
@@ -144,8 +144,8 @@ public class SBAdditionsClient implements ClientModInitializer {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.screen != null) return;
             String msg = "HUD EDIT MODE — drag HUD elements with the mouse, press Numpad + to exit";
-            int w = mc.font.getWidth(msg);
-            int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
+            int w = mc.font.width(msg);
+            int x = mc.getWindow().getGuiScaledWidth() / 2 - w / 2;
             ctx.fill(x - 4, 2, x + w + 4, 14, 0xA0000000);
             ctx.text(mc.font, msg, x, 4, 0xFFFFFF55, true);
         });
@@ -155,8 +155,8 @@ public class SBAdditionsClient implements ClientModInitializer {
         String cmd = "/ssbu config set " + key + " toggle";
         Style style = Style.EMPTY.withClickEvent(new ClickEvent.RunCommand(cmd));
         MutableComponent status = value
-            ? Component.literal("[ON]").formatted(ChatFormatting.GREEN)
-            : Component.literal("[OFF]").formatted(ChatFormatting.RED);
-        return Component.literal(label + ": ").formatted(ChatFormatting.WHITE).append(status.setStyle(style));
+            ? Component.literal("[ON]").withStyle(ChatFormatting.GREEN)
+            : Component.literal("[OFF]").withStyle(ChatFormatting.RED);
+        return Component.literal(label + ": ").withStyle(ChatFormatting.WHITE).append(status.setStyle(style));
     }
 }

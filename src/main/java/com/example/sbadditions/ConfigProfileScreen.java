@@ -35,23 +35,23 @@ public class ConfigProfileScreen extends Screen {
         for (String name : profiles) {
             boolean isActive = name.equalsIgnoreCase(active);
 
-            Button switchBtn = addDrawableChild(
+            Button switchBtn = addRenderableWidget(
                 Button.builder(Component.literal(isActive ? "Active" : "Switch"), b -> switchTo(name))
-                    .dimensions(leftX + 150, rowY, 60, ROW_H - 4)
+                    .bounds(leftX + 150, rowY, 60, ROW_H - 4)
                     .build());
             switchBtn.active = !isActive;
 
-            addDrawableChild(Button.builder(Component.literal("Copy"), b -> copy(name))
-                .dimensions(leftX + 214, rowY, 50, ROW_H - 4)
+            addRenderableWidget(Button.builder(Component.literal("Copy"), b -> copy(name))
+                .bounds(leftX + 214, rowY, 50, ROW_H - 4)
                 .build());
 
-            addDrawableChild(Button.builder(Component.literal("Rename"), b -> rename(name))
-                .dimensions(leftX + 268, rowY, 60, ROW_H - 4)
+            addRenderableWidget(Button.builder(Component.literal("Rename"), b -> rename(name))
+                .bounds(leftX + 268, rowY, 60, ROW_H - 4)
                 .build());
 
-            Button deleteBtn = addDrawableChild(
+            Button deleteBtn = addRenderableWidget(
                 Button.builder(Component.literal("x"), b -> delete(name))
-                    .dimensions(leftX + 332, rowY, 18, ROW_H - 4)
+                    .bounds(leftX + 332, rowY, 18, ROW_H - 4)
                     .build());
             deleteBtn.active = !isActive;
 
@@ -60,21 +60,21 @@ public class ConfigProfileScreen extends Screen {
         if (profiles.isEmpty()) rowY += ROW_H;
 
         int formY = rowY + 16;
-        nameField = new EditBox(textRenderer, leftX, formY, 200, 20, Component.literal("name"));
+        nameField = new EditBox(font, leftX, formY, 200, 20, Component.literal("name"));
         nameField.setPlaceholder(Component.literal("new / copy / rename target name"));
         nameField.setMaxLength(48);
-        addDrawableChild(nameField);
+        addRenderableWidget(nameField);
 
-        addDrawableChild(Button.builder(Component.literal("New From Current"), b -> createNew())
-            .dimensions(leftX + 210, formY, 140, 20)
+        addRenderableWidget(Button.builder(Component.literal("New From Current"), b -> createNew())
+            .bounds(leftX + 210, formY, 140, 20)
             .build());
 
-        addDrawableChild(Button.builder(Component.literal("New Default"), b -> createDefault())
-            .dimensions(leftX + 210, formY + 24, 140, 20)
+        addRenderableWidget(Button.builder(Component.literal("New Default"), b -> createDefault())
+            .bounds(leftX + 210, formY + 24, 140, 20)
             .build());
 
-        addDrawableChild(Button.builder(Component.literal("Done"), b -> close())
-            .dimensions(this.width / 2 - 50, formY + 56, 100, 20)
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> close())
+            .bounds(this.width / 2 - 50, formY + 56, 100, 20)
             .build());
     }
 
@@ -85,7 +85,7 @@ public class ConfigProfileScreen extends Screen {
     private void switchTo(String name) {
         String err = ConfigProfiles.switchTo(name);
         status = err != null ? err : "Switched to '" + name + "'.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void copy(String source) {
@@ -94,7 +94,7 @@ public class ConfigProfileScreen extends Screen {
         status = ConfigProfiles.copy(source, dest)
             ? "Copied '" + source + "' -> '" + dest + "'."
             : "Copy failed — name empty, taken, or source missing.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void rename(String oldName) {
@@ -103,14 +103,14 @@ public class ConfigProfileScreen extends Screen {
         status = ConfigProfiles.rename(oldName, newName)
             ? "Renamed '" + oldName + "' -> '" + newName + "'."
             : "Rename failed — name empty or taken.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void delete(String name) {
         status = ConfigProfiles.delete(name)
             ? "Deleted '" + name + "'."
             : "Delete failed — can't delete the active profile.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void createNew() {
@@ -119,7 +119,7 @@ public class ConfigProfileScreen extends Screen {
         status = ConfigProfiles.createFromCurrent(name)
             ? "Created '" + name + "' from current settings."
             : "Create failed — name already taken.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void createDefault() {
@@ -128,37 +128,37 @@ public class ConfigProfileScreen extends Screen {
         status = ConfigProfiles.createDefault(name)
             ? "Created '" + name + "' with default settings."
             : "Create failed — name already taken.";
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.centeredText(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
+        ctx.centeredText(font, title, this.width / 2, 15, 0xFFFFFFFF);
 
         int rowY = LIST_Y;
         int leftX = this.width / 2 - 170;
         String active = SBAdditionsConfig.INSTANCE.activeProfileName;
         if (profiles.isEmpty()) {
-            ctx.centeredText(textRenderer,
+            ctx.centeredText(font,
                 Component.literal("No profiles yet — type a name below and click New From Current."),
                 this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (String name : profiles) {
             boolean isActive = name.equalsIgnoreCase(active);
             int color = isActive ? 0xFF55FF55 : 0xFFFFFFFF;
-            ctx.text(textRenderer, (isActive ? "> " : "  ") + name, leftX, rowY + 6, color, true);
+            ctx.text(font, (isActive ? "> " : "  ") + name, leftX, rowY + 6, color, true);
             rowY += ROW_H;
         }
 
         if (!status.isEmpty()) {
-            ctx.centeredText(textRenderer, Component.literal(status).formatted(ChatFormatting.GRAY),
+            ctx.centeredText(font, Component.literal(status).withStyle(ChatFormatting.GRAY),
                 this.width / 2, this.height - 20, 0xFFAAAAAA);
         }
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

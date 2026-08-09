@@ -61,12 +61,12 @@ public class CreeperWarning {
 
     private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             cfg.creeperWarningEnabled = !cfg.creeperWarningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Creeper Warning] " + (cfg.creeperWarningEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Creeper Warning] " + (cfg.creeperWarningEnabled ? "ON" : "OFF")));
         }
         if (!cfg.creeperWarningEnabled) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
         if (mc.player == null || mc.level == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
@@ -116,8 +116,8 @@ public class CreeperWarning {
                     cfg.creeperWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.creeperWarningAlert) {
-                mc.player.sendMessage(Component.literal(
-                    "[SSBU] ⚠ Creeper nearby!").formatted(ChatFormatting.RED, ChatFormatting.BOLD), false);
+                mc.player.sendSystemMessage(Component.literal(
+                    "[SSBU] ⚠ Creeper nearby!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             }
         }
 

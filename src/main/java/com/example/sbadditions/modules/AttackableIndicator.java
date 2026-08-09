@@ -32,8 +32,8 @@ public class AttackableIndicator {
         Entity target = mc.crosshairPickEntity;
         if (!(target instanceof LivingEntity living) || living.isDead() || !target.isAttackable()) return;
 
-        int sw = mc.getWindow().getScaledWidth();
-        int sh = mc.getWindow().getScaledHeight();
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
         int cx = sw / 2;
         int cy = sh / 2 + cfg.attackableIndicatorOffsetY;
         int size = cfg.attackableIndicatorSize;

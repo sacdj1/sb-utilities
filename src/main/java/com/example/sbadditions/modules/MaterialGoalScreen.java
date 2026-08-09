@@ -33,29 +33,29 @@ public class MaterialGoalScreen extends Screen {
         int rowY = LIST_Y;
         for (int i = 0; i < progress.size(); i++) {
             int idx = i;
-            addDrawableChild(Button.builder(Component.literal("x"), b -> removeGoal(idx))
-                .dimensions(this.width / 2 + 150, rowY, 16, ROW_H - 4)
+            addRenderableWidget(Button.builder(Component.literal("x"), b -> removeGoal(idx))
+                .bounds(this.width / 2 + 150, rowY, 16, ROW_H - 4)
                 .build());
             rowY += ROW_H;
         }
 
         int formY = rowY + 16;
-        chainField = new EditBox(textRenderer, this.width / 2 - 150, formY, 100, 20, Component.literal("chain"));
+        chainField = new EditBox(font, this.width / 2 - 150, formY, 100, 20, Component.literal("chain"));
         chainField.setPlaceholder(Component.literal("chain id"));
-        tierField = new EditBox(textRenderer, this.width / 2 - 45, formY, 90, 20, Component.literal("tier"));
+        tierField = new EditBox(font, this.width / 2 - 45, formY, 90, 20, Component.literal("tier"));
         tierField.setPlaceholder(Component.literal("tier id"));
-        amountField = new EditBox(textRenderer, this.width / 2 + 50, formY, 70, 20, Component.literal("amount"));
+        amountField = new EditBox(font, this.width / 2 + 50, formY, 70, 20, Component.literal("amount"));
         amountField.setPlaceholder(Component.literal("amount"));
-        addDrawableChild(chainField);
-        addDrawableChild(tierField);
-        addDrawableChild(amountField);
+        addRenderableWidget(chainField);
+        addRenderableWidget(tierField);
+        addRenderableWidget(amountField);
 
-        addDrawableChild(Button.builder(Component.literal("Add Goal"), b -> addGoal())
-            .dimensions(this.width / 2 + 125, formY, 60, 20)
+        addRenderableWidget(Button.builder(Component.literal("Add Goal"), b -> addGoal())
+            .bounds(this.width / 2 + 125, formY, 60, 20)
             .build());
 
-        addDrawableChild(Button.builder(Component.literal("Done"), b -> close())
-            .dimensions(this.width / 2 - 50, formY + 32, 100, 20)
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> close())
+            .bounds(this.width / 2 - 50, formY + 32, 100, 20)
             .build());
     }
 
@@ -72,7 +72,7 @@ public class MaterialGoalScreen extends Screen {
         }
         SBAdditionsConfig.INSTANCE.materialGoals.add(chain + " " + tier + " " + parsed);
         SBAdditionsConfig.save();
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void removeGoal(int index) {
@@ -80,7 +80,7 @@ public class MaterialGoalScreen extends Screen {
         if (index < 0 || index >= goals.size()) return;
         SBAdditionsConfig.INSTANCE.materialGoals.remove(index);
         SBAdditionsConfig.save();
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     @Override
@@ -93,11 +93,11 @@ public class MaterialGoalScreen extends Screen {
         progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
         super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.centeredText(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
+        ctx.centeredText(font, title, this.width / 2, 15, 0xFFFFFFFF);
 
         int rowY = LIST_Y;
         if (progress.isEmpty()) {
-            ctx.centeredText(textRenderer,
+            ctx.centeredText(font,
                 Component.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (MaterialGoalTracker.Progress p : progress) {
@@ -113,13 +113,13 @@ public class MaterialGoalScreen extends Screen {
             int fillW = (int) (barW * p.fraction());
             int barColor = p.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
             if (fillW > 0) ctx.fill(barX, barY, barX + fillW, barY + BAR_H, barColor);
-            ctx.text(textRenderer, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
+            ctx.text(font, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
 
             rowY += ROW_H;
         }
 
         int formY = rowY + 2;
-        ctx.text(textRenderer, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
+        ctx.text(font, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
     }
 
     private String availableChains() {
@@ -139,7 +139,7 @@ public class MaterialGoalScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

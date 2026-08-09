@@ -68,12 +68,12 @@ public class OptimalMiningHelper {
 
     private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             cfg.optimalMiningEnabled = !cfg.optimalMiningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Optimal Mining Helper] " + (cfg.optimalMiningEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Optimal Mining Helper] " + (cfg.optimalMiningEnabled ? "ON" : "OFF")));
         }
 
         if (!cfg.optimalMiningEnabled) { clear(); return; }
@@ -141,9 +141,9 @@ public class OptimalMiningHelper {
         VertexConsumer buf = consumers.getBuffer(layer);
 
         double m = cfg.optimalMiningMarkerSize;
-        Vec3 c = targetAimPt.add(targetFace.normal.multiply(MARKER_EPS));
-        Vec3 a = targetFace.tangentA.multiply(m);
-        Vec3 b = targetFace.tangentB.multiply(m);
+        Vec3 c = targetAimPt.add(targetFace.normal.scale(MARKER_EPS));
+        Vec3 a = targetFace.tangentA.scale(m);
+        Vec3 b = targetFace.tangentB.scale(m);
 
         float[] c1 = rel(c.add(a).add(b),           cam);
         float[] c2 = rel(c.add(a).subtract(b),      cam);
@@ -197,7 +197,7 @@ public class OptimalMiningHelper {
         if (cfg.optimalMiningTargetAncientDebris&& block == Blocks.ANCIENT_DEBRIS)                                               return true;
         if (cfg.optimalMiningTargetObsidian     && (block == Blocks.OBSIDIAN         || block == Blocks.CRYING_OBSIDIAN))        return true;
         if (!customPatterns.isEmpty()) {
-            String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(block).toString();
+            String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString();
             String name = block.getName().getString().toLowerCase();
             for (String pat : customPatterns) if (SBAdditionsConfig.matchesBlock(id, name, pat)) return true;
         }
@@ -214,7 +214,7 @@ public class OptimalMiningHelper {
         if (cfg.optimalMiningTargetRedstone     && (block == Blocks.REDSTONE_ORE     || block == Blocks.DEEPSLATE_REDSTONE_ORE)) return cfg.optimalMiningPriorityRedstone;
         if (cfg.optimalMiningTargetAncientDebris&& block == Blocks.ANCIENT_DEBRIS)                                               return cfg.optimalMiningPriorityAncientDebris;
         if (cfg.optimalMiningTargetObsidian     && (block == Blocks.OBSIDIAN         || block == Blocks.CRYING_OBSIDIAN))        return cfg.optimalMiningPriorityObsidian;
-        String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(block).toString();
+        String id   = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString();
         String name = block.getName().getString().toLowerCase();
         for (Map.Entry<String, Integer> e : customPriorities.entrySet())
             if (SBAdditionsConfig.matchesBlock(id, name, e.getKey())) return e.getValue();
@@ -239,7 +239,7 @@ public class OptimalMiningHelper {
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    BlockPos pos = playerBlock.add(dx, dy, dz);
+                    BlockPos pos = playerBlock.offset(dx, dy, dz);
                     var state = mc.level.getBlockState(pos);
                     if (!isTargetBlock(state.getBlock(), cfg, patterns)) continue;
                     if (state.getHardness(mc.level, pos) < 0) continue;
@@ -276,14 +276,14 @@ public class OptimalMiningHelper {
     private static Vec3 findVisiblePoint(Minecraft mc, Vec3 eye, FaceInfo face, BlockPos targetPos) {
         Vec3 n = face.normal;
         Vec3 ta = face.tangentA, tb = face.tangentB;
-        Vec3 c = face.center.add(n.multiply(-0.01));
+        Vec3 c = face.center.add(n.scale(-0.01));
         double me = 0.35, mc_ = 0.28;
         Vec3[] candidates = {
             c,
-            c.add(ta.multiply(me)), c.subtract(ta.multiply(me)),
-            c.add(tb.multiply(me)), c.subtract(tb.multiply(me)),
-            c.add(ta.multiply(mc_)).add(tb.multiply(mc_)), c.add(ta.multiply(mc_)).subtract(tb.multiply(mc_)),
-            c.subtract(ta.multiply(mc_)).add(tb.multiply(mc_)), c.subtract(ta.multiply(mc_)).subtract(tb.multiply(mc_)),
+            c.add(ta.scale(me)), c.subtract(ta.scale(me)),
+            c.add(tb.scale(me)), c.subtract(tb.scale(me)),
+            c.add(ta.scale(mc_)).add(tb.scale(mc_)), c.add(ta.scale(mc_)).subtract(tb.scale(mc_)),
+            c.subtract(ta.scale(mc_)).add(tb.scale(mc_)), c.subtract(ta.scale(mc_)).subtract(tb.scale(mc_)),
         };
         net.minecraft.core.Direction expectedSide = normalToDirection(n);
         for (Vec3 pt : candidates) {
@@ -298,7 +298,7 @@ public class OptimalMiningHelper {
     }
 
     private static Vec3 faceAimPoint(FaceInfo face) {
-        return face.center.add(face.normal.multiply(-0.01));
+        return face.center.add(face.normal.scale(-0.01));
     }
 
     private static net.minecraft.core.Direction normalToDirection(Vec3 n) {
@@ -329,7 +329,7 @@ public class OptimalMiningHelper {
                 if (dot <= 0) continue;
 
                 int ax = axis == 0 ? side : 0, ay = axis == 1 ? side : 0, az = axis == 2 ? side : 0;
-                if (mc.level.getBlockState(pos.add(ax, ay, az)).isSolidBlock(mc.level, pos.add(ax, ay, az))) continue;
+                if (mc.level.getBlockState(pos.offset(ax, ay, az)).isSolidBlock(mc.level, pos.offset(ax, ay, az))) continue;
 
                 FaceInfo face = makeFaceInfo(axis, side, cx, cy, cz, bx0, bx1, by0, by1, bz0, bz1);
                 if (dot > bestFbDot) { bestFbDot = dot; bestFallback = face; }

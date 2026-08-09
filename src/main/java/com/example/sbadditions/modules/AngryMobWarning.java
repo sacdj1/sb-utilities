@@ -60,12 +60,12 @@ public class AngryMobWarning {
 
     private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        while (toggleKey.wasPressed()) {
+        while (toggleKey.consumeClick()) {
             cfg.angryMobWarningEnabled = !cfg.angryMobWarningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Component.literal(
-                    "[Angry Mob Warning] " + (cfg.angryMobWarningEnabled ? "ON" : "OFF")), true);
+                mc.player.sendOverlayMessage(Component.literal(
+                    "[Angry Mob Warning] " + (cfg.angryMobWarningEnabled ? "ON" : "OFF")));
         }
         if (!cfg.angryMobWarningEnabled) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
         if (mc.player == null || mc.level == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
@@ -111,8 +111,8 @@ public class AngryMobWarning {
                     cfg.angryMobWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.angryMobWarningAlert) {
-                mc.player.sendMessage(Component.literal(
-                    "[SSBU] ⚠ Mob targeting you!").formatted(ChatFormatting.RED, ChatFormatting.BOLD), false);
+                mc.player.sendSystemMessage(Component.literal(
+                    "[SSBU] ⚠ Mob targeting you!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             }
         }
 
