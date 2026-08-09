@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PingDebugMonitor.class)
 public class PingMeasurerMixin {
 
-    @Inject(method = "onPingResult", at = @At("HEAD"))
+    @Inject(method = "onPongReceived", at = @At("HEAD"))
     private void captureRtt(ClientboundPongResponsePacket packet, CallbackInfo ci) {
-        PingTracker.set((int)(net.minecraft.util.Util.getMeasuringTimeMs() - packet.startTime()));
+        PingTracker.set((int)(net.minecraft.util.Util.getMeasuringTimeMs() - packet.time()));
     }
 }

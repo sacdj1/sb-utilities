@@ -180,7 +180,7 @@ public class ToolSwapper {
         // breaking/crouching gates and looks further than normal reach while it's off cooldown,
         // scoped per-rule below so it doesn't loosen gating for unrelated rules.
         boolean pickobulusReady = cfg.toolSwapPickobulusOverride && isPickobulusReady(mc, cfg);
-        boolean normalGateOk = (!cfg.toolSwapOnlyBreaking  || mc.options.keyAttack.isPressed())
+        boolean normalGateOk = (!cfg.toolSwapOnlyBreaking  || mc.options.keyAttack.isDown())
                              && (!cfg.toolSwapOnlyCrouching || mc.player.isShiftKeyDown());
         if (!pickobulusReady && !normalGateOk) return;
         if (cfg.toolSwapPreventOnWeapon && isWeapon(mc.player.getInventory().getItem(mc.player.getInventory().getSelectedSlot()))) return;
@@ -188,7 +188,7 @@ public class ToolSwapper {
         // Weapon swap: only skip block rules if a weapon rule actually matched.
         if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult ehr
                 && cfg.toolSwapWeaponEnabled
-                && (!cfg.toolSwapWeaponOnlyBreaking  || mc.options.keyAttack.isPressed())
+                && (!cfg.toolSwapWeaponOnlyBreaking  || mc.options.keyAttack.isDown())
                 && (!cfg.toolSwapWeaponOnlyCrouching || mc.player.isShiftKeyDown())) {
             net.minecraft.world.entity.Entity entity = ehr.getEntity();
             for (String ruleStr : cfg.toolSwapWeaponRules) {
@@ -301,7 +301,7 @@ public class ToolSwapper {
      * fresh press never inherits stale state.
      */
     private static void tickStallDetection(Minecraft mc, SBAdditionsConfig cfg) {
-        boolean holding = mc.options.keyAttack.isPressed() && mc.gameMode.isBreakingBlock();
+        boolean holding = mc.options.keyAttack.isDown() && mc.gameMode.isBreakingBlock();
         if (!holding) {
             stallBlockPos = null;
             stallTicksSinceChange = 0;
@@ -394,8 +394,8 @@ public class ToolSwapper {
 
     /** Raycasts along the player's look direction out to {@code range} blocks, ignoring normal interaction reach. */
     private static BlockHitResult extendedBlockRaycast(Minecraft mc, double range) {
-        Vec3 eye = mc.player.getCameraPosVec(1.0f);
-        Vec3 look = mc.player.getRotationVec(1.0f);
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        Vec3 look = mc.player.getViewVector(1.0f);
         Vec3 end = eye.add(look.scale(range));
         BlockHitResult hit = mc.level.clip(new ClipContext(eye, end,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
@@ -413,7 +413,7 @@ public class ToolSwapper {
      * with the old tool.
      */
     private static void abortMining(Minecraft mc) {
-        mc.gameMode.cancelBlockBreaking();
+        mc.gameMode.stopDestroyBlock();
     }
 
     private static String getCurrentArea(Minecraft mc) {

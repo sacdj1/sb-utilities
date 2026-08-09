@@ -43,11 +43,11 @@ public class TpsHud {
             tickCount   = 0;
             lastMeasure = now;
         }
-        if (mc.getNetworkHandler() instanceof ClientPlayNetworkHandlerAccessor acc) {
+        if (mc.getConnection() instanceof ClientPlayNetworkHandlerAccessor acc) {
             pingTick++;
             if (pingTick >= SBAdditionsConfig.INSTANCE.hudPingIntervalTicks) {
                 pingTick = 0;
-                acc.getPingMeasurer().ping();
+                acc.getPingMeasurer().tick();
             }
         }
     }
@@ -59,7 +59,7 @@ public class TpsHud {
         if (!cfg.hudTpsEnabled) return;
 
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.getNetworkHandler() == null) return;
+        if (mc.player == null || mc.getConnection() == null) return;
 
         int ping = PingTracker.get();
 

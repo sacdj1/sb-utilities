@@ -30,7 +30,7 @@ public class AttackableIndicator {
         if (mc.player == null || mc.screen != null) return;
 
         Entity target = mc.crosshairPickEntity;
-        if (!(target instanceof LivingEntity living) || living.isDead() || !target.isAttackable()) return;
+        if (!(target instanceof LivingEntity living) || living.isDeadOrDying() || !target.isAttackable()) return;
 
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();

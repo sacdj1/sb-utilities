@@ -73,7 +73,7 @@ public class ConfigProfileScreen extends Screen {
             .bounds(leftX + 210, formY + 24, 140, 20)
             .build());
 
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> close())
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
             .bounds(this.width / 2 - 50, formY + 56, 100, 20)
             .build());
     }

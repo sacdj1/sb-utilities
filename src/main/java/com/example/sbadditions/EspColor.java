@@ -14,7 +14,7 @@ public final class EspColor {
     public static Integer parseColorToken(String token) {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
-        ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
+        ChatFormatting named = ChatFormatting.getByName(t.toUpperCase().replace(' ', '_'));
         if (named != null && named.getColor() != null) return named.getColor();
         try {
             return Integer.parseInt(t.replaceFirst("^(#|0x)", ""), 16) & 0xFFFFFF;
@@ -34,7 +34,7 @@ public final class EspColor {
     public static Integer parseColorTokenARGB(String token, int defaultAlpha) {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
-        ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
+        ChatFormatting named = ChatFormatting.getByName(t.toUpperCase().replace(' ', '_'));
         if (named != null && named.getColor() != null) {
             return (clampByte(defaultAlpha) << 24) | named.getColor();
         }

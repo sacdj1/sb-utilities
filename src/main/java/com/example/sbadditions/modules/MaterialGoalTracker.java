@@ -77,7 +77,7 @@ public class MaterialGoalTracker {
         Map<String, Double> out = new LinkedHashMap<>();
         if (mc.player == null) return out;
         var inv = mc.player.getInventory();
-        for (int i = 0; i < inv.size(); i++) {
+        for (int i = 0; i < inv.getContainerSize(); i++) {
             var stack = inv.getItem(i);
             if (stack.isEmpty()) continue;
             MaterialChains.Match match = MaterialChains.matchItem(chains, stack);

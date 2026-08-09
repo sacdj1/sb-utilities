@@ -54,7 +54,7 @@ public class MaterialGoalScreen extends Screen {
             .bounds(this.width / 2 + 125, formY, 60, 20)
             .build());
 
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> close())
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
             .bounds(this.width / 2 - 50, formY + 32, 100, 20)
             .build());
     }

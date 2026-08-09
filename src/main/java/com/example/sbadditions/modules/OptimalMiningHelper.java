@@ -121,7 +121,7 @@ public class OptimalMiningHelper {
     private static boolean isStillValid(Minecraft mc, BlockPos pos, Vec3 eyePos, SBAdditionsConfig cfg) {
         ParsedBlocks parsed = parseBlocks(cfg);
         if (!isTargetBlock(mc.level.getBlockState(pos).getBlock(), cfg, parsed.patterns())) return false;
-        if (eyePos.distanceTo(Vec3.ofCenter(pos)) > cfg.optimalMiningRange) return false;
+        if (eyePos.distanceTo(Vec3.atCenterOf(pos)) > cfg.optimalMiningRange) return false;
         return true;
     }
 
@@ -133,7 +133,7 @@ public class OptimalMiningHelper {
         if (targetFace == null || targetAimPt == null) return;
 
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().position();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.last();
@@ -244,7 +244,7 @@ public class OptimalMiningHelper {
                     if (!isTargetBlock(state.getBlock(), cfg, patterns)) continue;
                     if (state.getHardness(mc.level, pos) < 0) continue;
 
-                    Vec3 center = Vec3.ofCenter(pos);
+                    Vec3 center = Vec3.atCenterOf(pos);
                     double dist = eyePos.distanceTo(center);
                     if (dist > range) continue;
 

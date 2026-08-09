@@ -158,7 +158,7 @@ public class MobHitbox {
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().position();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.last();

@@ -36,13 +36,13 @@ public class AutoThrowExpBottles {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.autoThrowExpBottlesEnabled) { cooldownTicks = 0; return; }
         if (mc.player == null || mc.level == null || mc.screen != null) { cooldownTicks = 0; return; }
-        if (!mc.options.keyUse.isPressed()) { cooldownTicks = 0; return; }
+        if (!mc.options.keyUse.isDown()) { cooldownTicks = 0; return; }
         if (!matchesConfiguredBottle(mc)) { cooldownTicks = 0; return; }
 
         if (cooldownTicks > 0) { cooldownTicks--; return; }
 
         mc.gameMode.interactItem(mc.player, InteractionHand.MAIN_HAND);
-        mc.player.swingHand(InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND);
 
         int min = Math.max(1, Math.min(cfg.autoThrowExpBottlesMinTicks, cfg.autoThrowExpBottlesMaxTicks));
         int max = Math.max(min, cfg.autoThrowExpBottlesMaxTicks);

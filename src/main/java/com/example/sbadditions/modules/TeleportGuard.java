@@ -237,10 +237,10 @@ public class TeleportGuard {
             applyForceDisable(cfg);
             if (cfg.teleportGuardSound) {
                 AlertSound.play(cfg.teleportGuardSoundOverrideVolume, cfg.teleportGuardSoundVolumePercent,
-                    cfg.teleportGuardSoundFile, SoundEvents.BLOCK_BELL_USE, "Teleport Guard");
+                    cfg.teleportGuardSoundFile, SoundEvents.BELL_BLOCK, "Teleport Guard");
             }
             if (cfg.teleportGuardAlert) {
-                mc.gui.setTitleTicks(2, 40, 10);
+                mc.gui.setTimes(2, 40, 10);
                 mc.gui.setTitle(Component.literal("⚠ UR BEING MACRO CHECKED ⚠").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
                 mc.gui.setSubtitle(Component.literal("Act natural").withStyle(ChatFormatting.YELLOW));
                 mc.player.sendSystemMessage(Component.literal(

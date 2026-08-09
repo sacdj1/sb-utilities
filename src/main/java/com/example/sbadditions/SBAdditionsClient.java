@@ -127,7 +127,7 @@ public class SBAdditionsClient implements ClientModInitializer {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.hudEditMode = !cfg.hudEditMode;
                 SBAdditionsConfig.save();
-                if (mc.screen == null && !cfg.hudEditMode) mc.mouseHandler.lockCursor();
+                if (mc.screen == null && !cfg.hudEditMode) mc.mouseHandler.grabMouse();
                 if (mc.player != null)
                     mc.player.sendOverlayMessage(Component.literal(
                         "[HUD Edit Mode] " + (cfg.hudEditMode ? "ON — drag any HUD element with the mouse" : "OFF")));
@@ -137,7 +137,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             // every frame whenever no Screen is open, so a one-time unlockCursor() call on toggle
             // gets immediately undone; this has to keep re-asserting it every tick instead.
             if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.screen == null && mc.mouseHandler.isCursorLocked()) {
-                mc.mouseHandler.unlockCursor();
+                mc.mouseHandler.releaseMouse();
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "hud_edit_mode_banner"), (ctx, tickCounter) -> {

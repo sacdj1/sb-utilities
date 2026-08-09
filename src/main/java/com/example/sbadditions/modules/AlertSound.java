@@ -85,7 +85,7 @@ public class AlertSound {
         if (!overrideVolume) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
-                mc.level.playSoundClient(x, y, z, fallbackVanillaSound, net.minecraft.sounds.SoundSource.PLAYERS,
+                mc.level.playLocalSound(x, y, z, fallbackVanillaSound, net.minecraft.sounds.SoundSource.PLAYERS,
                     volumePercent / 100f, 1.0f, true);
                 return;
             }
@@ -250,10 +250,10 @@ public class AlertSound {
      *  vanilla sound), and plays it through the override path exactly like a user-supplied OGG file. */
     private static void playVanillaSound(Identifier eventId, int volumePercent, Double pan) throws Exception {
         Minecraft mc = Minecraft.getInstance();
-        WeighedSoundEvents set = mc.getSoundManager().get(eventId);
+        WeighedSoundEvents set = mc.getSoundManager().getSoundEvent(eventId);
         if (set == null) throw new java.io.IOException("no sound registered for " + eventId);
         Sound sound = set.getSound(net.minecraft.util.RandomSource.create());
-        Identifier resourcePath = Sound.FINDER.toResourcePath(sound.getLocation());
+        Identifier resourcePath = Sound.SOUND_LISTER.toResourcePath(sound.getLocation());
         byte[] oggBytes;
         try (java.io.InputStream in = mc.getResourceManager().open(resourcePath)) {
             oggBytes = in.readAllBytes();

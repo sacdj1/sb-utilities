@@ -78,14 +78,14 @@ public class NoInteract {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
             if (!cfg.noBreakEnabled) return;
-            if (mc.player == null || mc.level == null || !mc.options.keyAttack.isPressed()) return;
+            if (mc.player == null || mc.level == null || !mc.options.keyAttack.isDown()) return;
             if (mc.hitResult instanceof BlockHitResult bhr) {
                 net.minecraft.world.level.block.Block blk = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
                 String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
                 String blockName = blk.getName().getString().toLowerCase();
                 boolean block = (isBreakActive(mc, cfg) && shouldBreakBlock(blockId, blockName, cfg))
                              || matchesRule(blockId, blockName, mc.player.getMainHandItem(), cfg.noBreakRules);
-                if (block) mc.gameMode.cancelBlockBreaking();
+                if (block) mc.gameMode.stopDestroyBlock();
             }
         });
 

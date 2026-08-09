@@ -112,7 +112,7 @@ public class CreeperWarning {
             warned.add(id);
             if (cfg.creeperWarningSound) {
                 AlertSound.playPositional(cfg.creeperWarningSoundOverrideVolume, cfg.creeperWarningSoundVolumePercent,
-                    cfg.creeperWarningSoundFile, SoundEvents.ENTITY_CREEPER_PRIMED, "Creeper Warning",
+                    cfg.creeperWarningSoundFile, SoundEvents.CREEPER_PRIMED, "Creeper Warning",
                     cfg.creeperWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.creeperWarningAlert) {
@@ -130,7 +130,7 @@ public class CreeperWarning {
         double dx = player.getX() - entity.getX();
         double dz = player.getZ() - entity.getZ();
         double angleToPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYaw());
+        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYRot());
         return Math.abs(relative) <= thresholdDeg;
     }
 

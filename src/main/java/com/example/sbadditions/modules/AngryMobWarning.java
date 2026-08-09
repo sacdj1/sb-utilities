@@ -107,7 +107,7 @@ public class AngryMobWarning {
             warned.add(id);
             if (cfg.angryMobWarningSound) {
                 AlertSound.playPositional(cfg.angryMobWarningSoundOverrideVolume, cfg.angryMobWarningSoundVolumePercent,
-                    cfg.angryMobWarningSoundFile, SoundEvents.ENTITY_ZOMBIE_AMBIENT, "Angry Mob Warning",
+                    cfg.angryMobWarningSoundFile, SoundEvents.ZOMBIE_AMBIENT, "Angry Mob Warning",
                     cfg.angryMobWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.angryMobWarningAlert) {
@@ -125,7 +125,7 @@ public class AngryMobWarning {
         double dx = player.getX() - entity.getX();
         double dz = player.getZ() - entity.getZ();
         double angleToPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYaw());
+        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYRot());
         return Math.abs(relative) <= thresholdDeg;
     }
 

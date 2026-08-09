@@ -61,7 +61,7 @@ public class KillTracker {
                 }
                 if (entity == null) continue; // not found this tick (chunk edge, etc.) — still within window, keep waiting
                 if (!(entity instanceof LivingEntity living)) { it.remove(); continue; }
-                if (living.isDead() || living.getHealth() <= 0f) {
+                if (living.isDeadOrDying() || living.getHealth() <= 0f) {
                     String key = matchingKey(entity, mc.level);
                     if (key != null) recordKill(key);
                     it.remove();

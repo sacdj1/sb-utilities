@@ -187,7 +187,7 @@ public class BlockHighlight {
      *  nothing about the block itself is actually changing, only what HighlightMeshModel will bake
      *  into it next time it's asked. */
     private static void scheduleMeshRebuild(Minecraft mc, BlockPos pos) {
-        mc.levelRenderer.scheduleBlockRenders(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
+        mc.levelRenderer.setBlocksDirty(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** "pattern [color] [outlineColor]" per entry. A single trailing color token overrides the
@@ -314,8 +314,8 @@ public class BlockHighlight {
         // Skipped entirely in Mesh Mode — see the meshMode check at the actual filter below for why:
         // it turns "which positions are matched" into something that changes just from turning the
         // camera, and Mesh Mode reacts to every such change with a real chunk mesh rebuild.
-        final Vec3 eyePos = mc.player.getCameraPosVec(1.0f);
-        final Vec3 look = mc.player.getRotationVec(1.0f);
+        final Vec3 eyePos = mc.player.getEyePosition(1.0f);
+        final Vec3 look = mc.player.getViewVector(1.0f);
         final double fovHalfDeg = (mc.options.getFov().getValue() / 2.0) + cfg.blockHighlightViewConeMarginDegrees;
         final double cosHalfFov = Math.cos(Math.toRadians(Math.min(fovHalfDeg, 179.0)));
         final double nearFieldDistSq = 6.0 * 6.0; // always considered regardless of angle
@@ -373,7 +373,7 @@ public class BlockHighlight {
                                 }
                                 blockMatchCache.put(b, cached);
                             }
-                            if (cached != null) matched.put(pos.toImmutable(), cached);
+                            if (cached != null) matched.put(pos.immutable(), cached);
                         }
                     }
                 }
@@ -427,7 +427,7 @@ public class BlockHighlight {
         // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
         if (cfg.blockHighlightMeshMode) return;
         MultiBufferSource.BufferSource consumers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getMainCamera().getCameraPos();
+        Vec3 cam = ctx.gameRenderer().getMainCamera().position();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.last();

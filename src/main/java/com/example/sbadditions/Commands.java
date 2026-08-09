@@ -865,7 +865,7 @@ public class Commands {
                         // material works even if it isn't part of a pre-defined chain.
                         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                         if (mc.player != null) {
-                            for (int i = 0; i < mc.player.getInventory().size(); i++) {
+                            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
                                 var stack = mc.player.getInventory().getItem(i);
                                 if (stack.isEmpty()) continue;
                                 String norm = stack.getHoverName().getString().replaceAll("§.", "")

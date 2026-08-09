@@ -47,7 +47,7 @@ public class SackScanner {
         }
         if (!looksLikeSackScreen(screen.getTitle())) return;
 
-        AbstractContainerMenu handler = screen.getScreenHandler();
+        AbstractContainerMenu handler = screen.getMenu();
         if (handler.containerId != lastSyncId) {
             lastSyncId   = handler.containerId;
             lastSlotHash = 0;

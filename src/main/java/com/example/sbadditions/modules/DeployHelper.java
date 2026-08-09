@@ -113,7 +113,7 @@ public class DeployHelper {
 
         // Edge-detect the use key ourselves via isPressed() (not wasPressed()) so we don't
         // consume/interfere with vanilla's own press counter for actually using items.
-        boolean useKeyHeldNow = mc.options.keyUse.isPressed();
+        boolean useKeyHeldNow = mc.options.keyUse.isDown();
         boolean usedThisTick  = useKeyHeldNow && !useKeyHeldLastTick;
         useKeyHeldLastTick    = useKeyHeldNow;
 
@@ -174,7 +174,7 @@ public class DeployHelper {
 
             if (cfg.deployHelperSound) {
                 AlertSound.play(cfg.deployHelperSoundOverrideVolume, cfg.deployHelperSoundVolumePercent,
-                    cfg.deployHelperSoundFile, SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), "Deploy Helper");
+                    cfg.deployHelperSoundFile, SoundEvents.NOTE_BLOCK_PLING.value(), "Deploy Helper");
             }
             if (cfg.deployHelperAlert) {
                 StatusToast.show("[Deploy Helper] Time to redeploy: " + rule.pattern(), 0xFF55FFFF);

@@ -89,7 +89,7 @@ public class WindHud {
         // Proportional auto-aim based on ≈ position.
         if (cfg.windEnabled && cfg.windAutoAim && windFound && !darkGreen) {
             if ((!cfg.windOnlyCrouching || mc.player.isShiftKeyDown())
-                    && (!cfg.windOnlyBreaking || mc.options.keyAttack.isPressed())) {
+                    && (!cfg.windOnlyBreaking || mc.options.keyAttack.isDown())) {
                 mc.player.setYRot(mc.player.getYRot() + (float)(windOffset * cfg.windAutoSpeed));
             }
         }
@@ -97,7 +97,7 @@ public class WindHud {
         // Constant-speed arrow auto-aim — direction from ‹/› symbols, falls back to ≈ offset.
         if (cfg.windEnabled && cfg.windArrowAutoAim
                 && !(cfg.windArrowOnlyCrouching && !mc.player.isShiftKeyDown())
-                && !(cfg.windArrowOnlyBreaking  && !mc.options.keyAttack.isPressed())) {
+                && !(cfg.windArrowOnlyBreaking  && !mc.options.keyAttack.isDown())) {
             boolean goLeft  = arrowLeft  && !arrowRight;
             boolean goRight = arrowRight && !arrowLeft;
             if (!goLeft && !goRight && windFound && !darkGreen) {

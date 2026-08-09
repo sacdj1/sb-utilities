@@ -118,7 +118,7 @@ public class MaterialGainTracker {
         containerJustOpened = false;
         if (mc.screen instanceof AbstractContainerScreen<?> screen
                 && !SackScanner.looksLikeSackScreen(screen.getTitle())) {
-            var handler = screen.getScreenHandler();
+            var handler = screen.getMenu();
             if (handler.containerId != lastContainerSyncId) {
                 lastContainerSyncId = handler.containerId;
                 containerJustOpened = true;

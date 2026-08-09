@@ -26,7 +26,7 @@ public class WeakHitSoundMixin {
             at = @At("HEAD"), cancellable = true)
     private void onPlay(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         if (SBAdditionsConfig.INSTANCE.muteWeakHitSound
-                && sound.getId().equals(SoundEvents.ENTITY_PLAYER_ATTACK_WEAK.id())) {
+                && sound.getId().equals(SoundEvents.PLAYER_ATTACK_WEAK.id())) {
             cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
         }
     }
