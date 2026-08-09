@@ -3,9 +3,9 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.DeltaTracker;
 
 /**
  * Lightweight on-screen alert for brief status messages that would otherwise use the vanilla

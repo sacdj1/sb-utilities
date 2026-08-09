@@ -3,8 +3,8 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
 
 /**
  * Shared scroll-offset state for {@link com.example.sbadditions.mixin.TooltipScrollMixin} — mouse

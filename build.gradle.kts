@@ -1,5 +1,5 @@
 plugins {
-    id("fabric-loom") version "1.15.5"
+    id("net.fabricmc.fabric-loom") version "1.17.19"
     `java-library`
 }
 
@@ -19,20 +19,23 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:1.21.11")
-    mappings("net.fabricmc:yarn:1.21.11+build.4:v2")
-    modImplementation("net.fabricmc:fabric-loader:0.19.0")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11")
-    modCompileOnly("com.terraformersmc:modmenu:17.0.0")
-    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:21.11.153")
+    // Minecraft 26.1 ships unobfuscated — no more intermediary/Yarn mapping layer, so there's no
+    // mappings() dependency at all, and mod dependencies are plain implementation/compileOnly
+    // instead of modImplementation/modCompileOnly (those existed specifically to remap between
+    // mapping namespaces, which no longer applies).
+    minecraft("com.mojang:minecraft:26.1")
+    implementation("net.fabricmc:fabric-loader:0.19.3")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.145.1+26.1")
+    compileOnly("com.terraformersmc:modmenu:18.0.0")
+    compileOnly("me.shedaniel.cloth:cloth-config-fabric:26.1.154")
 }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
-    options.release.set(21)
+    options.release.set(25)
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }

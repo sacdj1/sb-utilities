@@ -1,7 +1,7 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

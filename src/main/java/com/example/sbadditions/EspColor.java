@@ -1,6 +1,6 @@
 package com.example.sbadditions;
 
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
 
 /** Shared color-token parsing for pattern lists that support a per-entry color override (e.g.
  *  "pattern [color]" syntax) and bulk "set color" commands. */

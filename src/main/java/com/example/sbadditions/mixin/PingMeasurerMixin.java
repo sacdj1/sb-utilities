@@ -1,8 +1,8 @@
 package com.example.sbadditions.mixin;
 
 import com.example.sbadditions.PingTracker;
-import net.minecraft.client.network.PingMeasurer;
-import net.minecraft.network.packet.s2c.query.PingResultS2CPacket;
+import net.minecraft.client.multiplayer.PingDebugMonitor;
+import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

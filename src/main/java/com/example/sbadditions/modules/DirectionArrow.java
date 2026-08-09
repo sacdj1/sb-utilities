@@ -1,9 +1,9 @@
 package com.example.sbadditions.modules;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
 /**
  * Shared "nearby threat direction" arrow indicator — a small, smoothly-rotated triangle drawn
