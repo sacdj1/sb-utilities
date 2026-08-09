@@ -36,12 +36,12 @@ public class StatusToast {
         ticksRemaining = (int) Math.round(Math.max(0.05, SBAdditionsConfig.INSTANCE.statusToastSeconds) * 20);
     }
 
-    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
         if (message == null || ticksRemaining <= 0) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         int padX = 6, padY = 4;
         int boxW = tr.getWidth(message) + padX * 2;
         int x = mc.getWindow().getScaledWidth() / 2 - boxW / 2;

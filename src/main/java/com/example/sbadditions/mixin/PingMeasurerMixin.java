@@ -8,11 +8,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(PingMeasurer.class)
+@Mixin(PingDebugMonitor.class)
 public class PingMeasurerMixin {
 
     @Inject(method = "onPingResult", at = @At("HEAD"))
-    private void captureRtt(PingResultS2CPacket packet, CallbackInfo ci) {
+    private void captureRtt(ClientboundPongResponsePacket packet, CallbackInfo ci) {
         PingTracker.set((int)(net.minecraft.util.Util.getMeasuringTimeMs() - packet.startTime()));
     }
 }

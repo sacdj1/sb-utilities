@@ -80,7 +80,7 @@ public class Commands {
      *  can be found by matching the label text after the screen is already built. */
     private static void openModMenu(String categoryLabel) {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        var screen = new ModMenuApiImpl().getModConfigScreenFactory().create(mc.currentScreen);
+        var screen = new ModMenuApiImpl().getModConfigScreenFactory().create(mc.screen);
         if (categoryLabel != null && screen instanceof me.shedaniel.clothconfig2.gui.AbstractConfigScreen configScreen) {
             int index = 0;
             for (var label : configScreen.getCategorizedEntries().keySet()) {
@@ -474,7 +474,7 @@ public class Commands {
                             SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                             cfg.devModeEnabled = !cfg.devModeEnabled;
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal(
+                            ctx.getSource().sendFeedback(Component.literal(
                                 "[SSBU] Dev mode " + (cfg.devModeEnabled ? "ON" : "OFF")
                                 + (cfg.devModeEnabled ? " — /ssbu debug is now available." : " — /ssbu debug is hidden again.")));
                             return 1;
@@ -488,54 +488,54 @@ public class Commands {
         return ClientCommandManager.literal("help")
             .executes(ctx -> {
                 var src = ctx.getSource();
-                src.sendFeedback(Text.literal("=== SSBU Commands ===").formatted(Formatting.GOLD));
+                src.sendFeedback(Component.literal("=== SSBU Commands ===").formatted(ChatFormatting.GOLD));
 
-                src.sendFeedback(Text.literal("Pattern/rule lists — each supports: list, add <x>, remove <x>, set <x1> <x2> ..., clear")
-                    .formatted(Formatting.YELLOW));
-                src.sendFeedback(Text.literal("  nobreak         blocks No Break prevents breaking"));
-                src.sendFeedback(Text.literal("  nobreakrule     per-tool No Break exceptions (block tool)"));
-                src.sendFeedback(Text.literal("  nointeract      blocks No Interact prevents right-clicking"));
-                src.sendFeedback(Text.literal("  nointeractrule  per-tool No Interact exceptions (block tool)"));
-                src.sendFeedback(Text.literal("  toolswap        block→tool swap rules (block tool [area])"));
-                src.sendFeedback(Text.literal("  toolswapweapon  entity→weapon swap rules (entity weapon)"));
-                src.sendFeedback(Text.literal("  material        material conversion chains (used by Goals)"));
-                src.sendFeedback(Text.literal("  stallblock      Mining Stall per-block tick overrides (blockPattern ticks)"));
-                src.sendFeedback(Text.literal("  stallignore     blocks never watched by stall detection at all (e.g. torch)"));
-                src.sendFeedback(Text.literal("  group           shared block-name aliases other lists can reference by name"));
-                src.sendFeedback(Text.literal("Run any of the above with no arguments to see its exact syntax."));
+                src.sendFeedback(Component.literal("Pattern/rule lists — each supports: list, add <x>, remove <x>, set <x1> <x2> ..., clear")
+                    .formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("  nobreak         blocks No Break prevents breaking"));
+                src.sendFeedback(Component.literal("  nobreakrule     per-tool No Break exceptions (block tool)"));
+                src.sendFeedback(Component.literal("  nointeract      blocks No Interact prevents right-clicking"));
+                src.sendFeedback(Component.literal("  nointeractrule  per-tool No Interact exceptions (block tool)"));
+                src.sendFeedback(Component.literal("  toolswap        block→tool swap rules (block tool [area])"));
+                src.sendFeedback(Component.literal("  toolswapweapon  entity→weapon swap rules (entity weapon)"));
+                src.sendFeedback(Component.literal("  material        material conversion chains (used by Goals)"));
+                src.sendFeedback(Component.literal("  stallblock      Mining Stall per-block tick overrides (blockPattern ticks)"));
+                src.sendFeedback(Component.literal("  stallignore     blocks never watched by stall detection at all (e.g. torch)"));
+                src.sendFeedback(Component.literal("  group           shared block-name aliases other lists can reference by name"));
+                src.sendFeedback(Component.literal("Run any of the above with no arguments to see its exact syntax."));
 
-                src.sendFeedback(Text.literal("Material Goals:").formatted(Formatting.YELLOW));
-                src.sendFeedback(Text.literal("  goal list                          show progress on active goals"));
-                src.sendFeedback(Text.literal("  goal add <chain> <tier> <amount>   set an absolute target"));
-                src.sendFeedback(Text.literal("  goal need <chain> <tier> <amount>  starts at 0/amount, ignores what you already have"));
-                src.sendFeedback(Text.literal("  goal quick <material> <amount>     same as need, but for ANY material — no chain required"));
-                src.sendFeedback(Text.literal("  goal sack <index> <true|false>     toggle sack tracking for one goal (default set by config goal.sack_tracking)"));
-                src.sendFeedback(Text.literal("  goal remove <index>                remove one goal"));
-                src.sendFeedback(Text.literal("  goal clear                         remove all goals"));
-                src.sendFeedback(Text.literal("  goal open                          open the Goal screen"));
+                src.sendFeedback(Component.literal("Material Goals:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("  goal list                          show progress on active goals"));
+                src.sendFeedback(Component.literal("  goal add <chain> <tier> <amount>   set an absolute target"));
+                src.sendFeedback(Component.literal("  goal need <chain> <tier> <amount>  starts at 0/amount, ignores what you already have"));
+                src.sendFeedback(Component.literal("  goal quick <material> <amount>     same as need, but for ANY material — no chain required"));
+                src.sendFeedback(Component.literal("  goal sack <index> <true|false>     toggle sack tracking for one goal (default set by config goal.sack_tracking)"));
+                src.sendFeedback(Component.literal("  goal remove <index>                remove one goal"));
+                src.sendFeedback(Component.literal("  goal clear                         remove all goals"));
+                src.sendFeedback(Component.literal("  goal open                          open the Goal screen"));
 
-                src.sendFeedback(Text.literal("Settings:").formatted(Formatting.YELLOW));
-                src.sendFeedback(Text.literal("  <feature> config list | get <key> | set <key> <value>   e.g. /ssbu toolswap config set wildcard true"));
-                src.sendFeedback(Text.literal("  scalar-only features: wind, hud, throttle, invisplayer"));
-                src.sendFeedback(Text.literal("  config list | get <key> | set <key> <value>   the same " + CFG.size() + " keys, but global (dotted, e.g. toolswap.wildcard)"));
-                src.sendFeedback(Text.literal("  config export   copy your whole config to the clipboard, to share it"));
-                src.sendFeedback(Text.literal("  config import   load a config someone pasted into your clipboard"));
+                src.sendFeedback(Component.literal("Settings:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("  <feature> config list | get <key> | set <key> <value>   e.g. /ssbu toolswap config set wildcard true"));
+                src.sendFeedback(Component.literal("  scalar-only features: wind, hud, throttle, invisplayer"));
+                src.sendFeedback(Component.literal("  config list | get <key> | set <key> <value>   the same " + CFG.size() + " keys, but global (dotted, e.g. toolswap.wildcard)"));
+                src.sendFeedback(Component.literal("  config export   copy your whole config to the clipboard, to share it"));
+                src.sendFeedback(Component.literal("  config import   load a config someone pasted into your clipboard"));
 
-                src.sendFeedback(Text.literal("Config Profiles:").formatted(Formatting.YELLOW));
-                src.sendFeedback(Text.literal("  profile list                       show all profiles, active one marked"));
-                src.sendFeedback(Text.literal("  profile switch <name>              swap your whole settings to that profile"));
-                src.sendFeedback(Text.literal("  profile new <name>                 snapshot current settings as a new profile"));
-                src.sendFeedback(Text.literal("  profile newdefault <name>          create a new profile with default settings"));
-                src.sendFeedback(Text.literal("  profile copy <src> <dest>          duplicate a profile under a new name"));
-                src.sendFeedback(Text.literal("  profile rename <old> <new>         rename a profile"));
-                src.sendFeedback(Text.literal("  profile delete <name>              delete a profile (not the active one)"));
-                src.sendFeedback(Text.literal("  profile open                       open the Profiles screen (also Right Ctrl)"));
+                src.sendFeedback(Component.literal("Config Profiles:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("  profile list                       show all profiles, active one marked"));
+                src.sendFeedback(Component.literal("  profile switch <name>              swap your whole settings to that profile"));
+                src.sendFeedback(Component.literal("  profile new <name>                 snapshot current settings as a new profile"));
+                src.sendFeedback(Component.literal("  profile newdefault <name>          create a new profile with default settings"));
+                src.sendFeedback(Component.literal("  profile copy <src> <dest>          duplicate a profile under a new name"));
+                src.sendFeedback(Component.literal("  profile rename <old> <new>         rename a profile"));
+                src.sendFeedback(Component.literal("  profile delete <name>              delete a profile (not the active one)"));
+                src.sendFeedback(Component.literal("  profile open                       open the Profiles screen (also Right Ctrl)"));
 
-                src.sendFeedback(Text.literal("Debug:").formatted(Formatting.YELLOW));
-                src.sendFeedback(Text.literal("  debug sb   dump the sidebar scoreboard (for diagnosing broken text/icon matching)"));
+                src.sendFeedback(Component.literal("Debug:").formatted(ChatFormatting.YELLOW));
+                src.sendFeedback(Component.literal("  debug sb   dump the sidebar scoreboard (for diagnosing broken text/icon matching)"));
 
-                src.sendFeedback(Text.literal("Tip: Numpad 9 opens a quick clickable toggle panel for the main feature switches.")
-                    .formatted(Formatting.GRAY));
+                src.sendFeedback(Component.literal("Tip: Numpad 9 opens a quick clickable toggle panel for the main feature switches.")
+                    .formatted(ChatFormatting.GRAY));
                 return 1;
             });
     }
@@ -545,7 +545,7 @@ public class Commands {
 
         return ClientCommandManager.literal("profile")
             .executes(ctx -> {
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[Profiles] Usage: /ssbu profile <list|switch <name>|new <name>|newdefault <name>|copy <src> <dest>|rename <old> <new>|delete <name>|open>  "
                     + "— active: " + SBAdditionsConfig.INSTANCE.activeProfileName));
                 return 1;
@@ -554,9 +554,9 @@ public class Commands {
                 .executes(ctx -> {
                     List<String> names = ConfigProfiles.list();
                     String active = SBAdditionsConfig.INSTANCE.activeProfileName;
-                    ctx.getSource().sendFeedback(Text.literal("[Profiles] " + names.size() + " profile(s):"));
+                    ctx.getSource().sendFeedback(Component.literal("[Profiles] " + names.size() + " profile(s):"));
                     for (String n : names)
-                        ctx.getSource().sendFeedback(Text.literal((n.equalsIgnoreCase(active) ? "  > " : "    ") + n));
+                        ctx.getSource().sendFeedback(Component.literal((n.equalsIgnoreCase(active) ? "  > " : "    ") + n));
                     return 1;
                 }))
             .then(ClientCommandManager.literal("switch")
@@ -569,7 +569,7 @@ public class Commands {
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         String err = ConfigProfiles.switchTo(name);
-                        ctx.getSource().sendFeedback(Text.literal(err != null ? "[Profiles] " + err : "[Profiles] Switched to '" + name + "'."));
+                        ctx.getSource().sendFeedback(Component.literal(err != null ? "[Profiles] " + err : "[Profiles] Switched to '" + name + "'."));
                         return err != null ? 0 : 1;
                     })))
             .then(ClientCommandManager.literal("new")
@@ -577,7 +577,7 @@ public class Commands {
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         boolean ok = ConfigProfiles.createFromCurrent(name);
-                        ctx.getSource().sendFeedback(Text.literal(ok
+                        ctx.getSource().sendFeedback(Component.literal(ok
                             ? "[Profiles] Created '" + name + "' from current settings."
                             : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
                         return ok ? 1 : 0;
@@ -587,7 +587,7 @@ public class Commands {
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         boolean ok = ConfigProfiles.createDefault(name);
-                        ctx.getSource().sendFeedback(Text.literal(ok
+                        ctx.getSource().sendFeedback(Component.literal(ok
                             ? "[Profiles] Created '" + name + "' with default settings."
                             : "[Profiles] Create failed — a profile named '" + name + "' already exists."));
                         return ok ? 1 : 0;
@@ -604,7 +604,7 @@ public class Commands {
                             String source = StringArgumentType.getString(ctx, "source");
                             String dest   = StringArgumentType.getString(ctx, "dest");
                             boolean ok = ConfigProfiles.copy(source, dest);
-                            ctx.getSource().sendFeedback(Text.literal(ok
+                            ctx.getSource().sendFeedback(Component.literal(ok
                                 ? "[Profiles] Copied '" + source + "' -> '" + dest + "'."
                                 : "[Profiles] Copy failed — check the source exists and the destination name is free."));
                             return ok ? 1 : 0;
@@ -621,7 +621,7 @@ public class Commands {
                             String oldName = StringArgumentType.getString(ctx, "old");
                             String newName = StringArgumentType.getString(ctx, "new");
                             boolean ok = ConfigProfiles.rename(oldName, newName);
-                            ctx.getSource().sendFeedback(Text.literal(ok
+                            ctx.getSource().sendFeedback(Component.literal(ok
                                 ? "[Profiles] Renamed '" + oldName + "' -> '" + newName + "'."
                                 : "[Profiles] Rename failed — check the source exists and the destination name is free."));
                             return ok ? 1 : 0;
@@ -636,7 +636,7 @@ public class Commands {
                     .executes(ctx -> {
                         String name = StringArgumentType.getString(ctx, "name");
                         boolean ok = ConfigProfiles.delete(name);
-                        ctx.getSource().sendFeedback(Text.literal(ok
+                        ctx.getSource().sendFeedback(Component.literal(ok
                             ? "[Profiles] Deleted '" + name + "'."
                             : "[Profiles] Delete failed — can't delete the active profile (switch away first)."));
                         return ok ? 1 : 0;
@@ -657,12 +657,12 @@ public class Commands {
             .then(ClientCommandManager.literal("sb")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                    if (mc.world == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No world.")); return 0; }
-                    net.minecraft.world.scores.Scoreboard sb = mc.world.getScoreboard();
+                    if (mc.level == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No world.")); return 0; }
+                    net.minecraft.world.scores.Scoreboard sb = mc.level.getScoreboard();
                     net.minecraft.world.scores.Objective obj =
                             sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
-                    if (obj == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No sidebar scoreboard.")); return 0; }
-                    ctx.getSource().sendFeedback(Text.literal("[Debug] Sidebar scoreboard lines (also written to the log):"));
+                    if (obj == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No sidebar scoreboard.")); return 0; }
+                    ctx.getSource().sendFeedback(Component.literal("[Debug] Sidebar scoreboard lines (also written to the log):"));
                     LOGGER.info("[Debug] ==== Sidebar scoreboard dump ====");
                     int i = 0;
                     for (var entry : sb.getScoreboardEntries(obj)) {
@@ -674,7 +674,7 @@ public class Commands {
                         String plain  = (prefix + name + suffix).replaceAll("§.", "");
                         String raw    = (prefix + name + suffix).replace("§", "[§]");
                         String codepoints = codepointDump(plain);
-                        ctx.getSource().sendFeedback(Text.literal(
+                        ctx.getSource().sendFeedback(Component.literal(
                             "  [" + i + "] plain=\"" + plain + "\"  raw=\"" + raw + "\""));
                         LOGGER.info("[{}] plain=\"{}\"  raw=\"{}\"  chars={}", i, plain, raw, codepoints);
                         i++;
@@ -690,9 +690,9 @@ public class Commands {
             .then(ClientCommandManager.literal("mob")
                 .executes(ctx -> {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                    if (mc.world == null || mc.player == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] No world.")); return 0; }
-                    net.minecraft.world.entity.Entity target = mc.targetedEntity;
-                    if (target == null) { ctx.getSource().sendFeedback(Text.literal("[Debug] Not looking at any entity.")); return 0; }
+                    if (mc.level == null || mc.player == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] No world.")); return 0; }
+                    net.minecraft.world.entity.Entity target = mc.crosshairPickEntity;
+                    if (target == null) { ctx.getSource().sendFeedback(Component.literal("[Debug] Not looking at any entity.")); return 0; }
 
                     String typeId      = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getId(target.getType()).toString();
                     String typeName    = target.getType().getName().getString();
@@ -702,7 +702,7 @@ public class Commands {
 
                     String nearbyName = null;
                     double nearbyRangeSq = 2.5 * 2.5;
-                    for (net.minecraft.world.entity.Entity e : mc.world.getEntities()) {
+                    for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                         if (e == target) continue;
                         net.minecraft.network.chat.Component n = e.getCustomName();
                         if (n == null || n.getString().isBlank()) continue;
@@ -711,12 +711,12 @@ public class Commands {
                         break;
                     }
 
-                    ctx.getSource().sendFeedback(Text.literal("[Debug] Entity under crosshair:"));
-                    ctx.getSource().sendFeedback(Text.literal("  type id: " + typeId));
-                    ctx.getSource().sendFeedback(Text.literal("  type name: \"" + stripCodes(typeName) + "\""));
-                    ctx.getSource().sendFeedback(Text.literal("  display name: \"" + stripCodes(displayName) + "\""));
-                    ctx.getSource().sendFeedback(Text.literal("  custom name: " + (customName != null ? "\"" + stripCodes(customName) + "\"" : "(none)")));
-                    ctx.getSource().sendFeedback(Text.literal("  nearby entity's custom name: " + (nearbyName != null ? "\"" + stripCodes(nearbyName) + "\"" : "(none)")));
+                    ctx.getSource().sendFeedback(Component.literal("[Debug] Entity under crosshair:"));
+                    ctx.getSource().sendFeedback(Component.literal("  type id: " + typeId));
+                    ctx.getSource().sendFeedback(Component.literal("  type name: \"" + stripCodes(typeName) + "\""));
+                    ctx.getSource().sendFeedback(Component.literal("  display name: \"" + stripCodes(displayName) + "\""));
+                    ctx.getSource().sendFeedback(Component.literal("  custom name: " + (customName != null ? "\"" + stripCodes(customName) + "\"" : "(none)")));
+                    ctx.getSource().sendFeedback(Component.literal("  nearby entity's custom name: " + (nearbyName != null ? "\"" + stripCodes(nearbyName) + "\"" : "(none)")));
                     LOGGER.info("[Debug] mob: typeId={} typeName=\"{}\" displayName=\"{}\" customName={} nearbyName={}",
                         typeId, stripCodes(typeName), stripCodes(displayName),
                         customName != null ? "\"" + stripCodes(customName) + "\"" : "(none)",
@@ -748,7 +748,7 @@ public class Commands {
 
         return ClientCommandManager.literal("goal")
             .executes(ctx -> {
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[Goals] Usage: /ssbu goal <list|add <chain> <tier> <amount>|need <chain> <tier> <amount>|quick <material> <amount>|remove <index>|sack <index> <true|false>|clear|open>"));
                 return 1;
             })
@@ -757,13 +757,13 @@ public class Commands {
                     net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                     var progress = MaterialGoalTracker.computeAll(mc);
                     if (progress.isEmpty()) {
-                        ctx.getSource().sendFeedback(Text.literal("[Goals] None set. Use /ssbu goal add <chain> <tier> <amount>"));
+                        ctx.getSource().sendFeedback(Component.literal("[Goals] None set. Use /ssbu goal add <chain> <tier> <amount>"));
                         return 1;
                     }
-                    ctx.getSource().sendFeedback(Text.literal("[Goals] " + progress.size() + " active:"));
+                    ctx.getSource().sendFeedback(Component.literal("[Goals] " + progress.size() + " active:"));
                     for (int i = 0; i < progress.size(); i++) {
                         var p = progress.get(i);
-                        ctx.getSource().sendFeedback(Text.literal(String.format("  [%d] %s (%s): %.1f / %.1f (%d%%)%s",
+                        ctx.getSource().sendFeedback(Component.literal(String.format("  [%d] %s (%s): %.1f / %.1f (%d%%)%s",
                             i, p.chain().id(), p.tier().id(), p.currentInTier(), p.targetInTier(), (int) (p.fraction() * 100),
                             p.goal().sackTracking() ? "" : "  [sacks off]")));
                     }
@@ -796,7 +796,7 @@ public class Commands {
                                 SBAdditionsConfig.INSTANCE.materialGoals.add(chain + " " + tier + " " + amount
                                     + " 0.0 " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
                                 SBAdditionsConfig.save();
-                                ctx.getSource().sendFeedback(Text.literal(
+                                ctx.getSource().sendFeedback(Component.literal(
                                     "[Goals] Added: " + chain + " (" + tier + ") x" + amount));
                                 return 1;
                             })))))
@@ -828,12 +828,12 @@ public class Commands {
                                 var chains = MaterialChains.parseAll(SBAdditionsConfig.INSTANCE.materialChains);
                                 var chain = chains.get(chainId);
                                 if (chain == null) {
-                                    ctx.getSource().sendFeedback(Text.literal("[Goals] Unknown chain: " + chainId));
+                                    ctx.getSource().sendFeedback(Component.literal("[Goals] Unknown chain: " + chainId));
                                     return 0;
                                 }
                                 var tier = chain.tier(tierId);
                                 if (tier == null) {
-                                    ctx.getSource().sendFeedback(Text.literal("[Goals] Unknown tier: " + tierId));
+                                    ctx.getSource().sendFeedback(Component.literal("[Goals] Unknown tier: " + tierId));
                                     return 0;
                                 }
 
@@ -848,7 +848,7 @@ public class Commands {
                                     chainId + " " + tierId + " " + need + " " + baseline
                                     + " " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
                                 SBAdditionsConfig.save();
-                                ctx.getSource().sendFeedback(Text.literal(String.format(
+                                ctx.getSource().sendFeedback(Component.literal(String.format(
                                     "[Goals] Added: %s (%s) — starting at 0/%.1f, ignoring the %.1f you already have.",
                                     chainId, tierId, need, MaterialChains.fromBase(chain, tierId, baseline))));
                                 return 1;
@@ -898,7 +898,7 @@ public class Commands {
                             SBAdditionsConfig.INSTANCE.materialGoals.add(material + " base " + need + " " + baseline
                                 + " " + SBAdditionsConfig.INSTANCE.materialGoalsSackTracking);
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal(String.format(
+                            ctx.getSource().sendFeedback(Component.literal(String.format(
                                 "[Goals] Added: %s — starting at 0/%.1f, ignoring the %.1f you already have.",
                                 material, need, MaterialChains.fromBase(chain, "base", baseline))));
                             return 1;
@@ -909,7 +909,7 @@ public class Commands {
                         List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
                         for (int i = 0; i < goals.size(); i++) {
                             var g = goals.get(i);
-                            builder.suggest(i, Text.literal(g.chainId() + " (" + g.tierId() + ") x" + g.targetAmount()));
+                            builder.suggest(i, Component.literal(g.chainId() + " (" + g.tierId() + ") x" + g.targetAmount()));
                         }
                         return builder.buildFuture();
                     })
@@ -917,12 +917,12 @@ public class Commands {
                         int index = IntegerArgumentType.getInteger(ctx, "index");
                         List<String> goals = SBAdditionsConfig.INSTANCE.materialGoals;
                         if (index < 0 || index >= goals.size()) {
-                            ctx.getSource().sendFeedback(Text.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
+                            ctx.getSource().sendFeedback(Component.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
                             return 0;
                         }
                         String removed = goals.remove(index);
                         SBAdditionsConfig.save();
-                        ctx.getSource().sendFeedback(Text.literal("[Goals] Removed: " + removed));
+                        ctx.getSource().sendFeedback(Component.literal("[Goals] Removed: " + removed));
                         return 1;
                     })))
             .then(ClientCommandManager.literal("clear")
@@ -930,7 +930,7 @@ public class Commands {
                     int count = SBAdditionsConfig.INSTANCE.materialGoals.size();
                     SBAdditionsConfig.INSTANCE.materialGoals.clear();
                     SBAdditionsConfig.save();
-                    ctx.getSource().sendFeedback(Text.literal("[Goals] Cleared " + count + " goal(s)."));
+                    ctx.getSource().sendFeedback(Component.literal("[Goals] Cleared " + count + " goal(s)."));
                     return 1;
                 }))
             .then(ClientCommandManager.literal("sack")
@@ -939,7 +939,7 @@ public class Commands {
                         List<MaterialGoalTracker.Goal> goals = MaterialGoalTracker.parseGoals(SBAdditionsConfig.INSTANCE.materialGoals);
                         for (int i = 0; i < goals.size(); i++) {
                             var g = goals.get(i);
-                            builder.suggest(i, Text.literal(g.chainId() + " (" + g.tierId() + ") — sacks currently "
+                            builder.suggest(i, Component.literal(g.chainId() + " (" + g.tierId() + ") — sacks currently "
                                 + (g.sackTracking() ? "ON" : "OFF")));
                         }
                         return builder.buildFuture();
@@ -950,19 +950,19 @@ public class Commands {
                             boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
                             List<String> goals = SBAdditionsConfig.INSTANCE.materialGoals;
                             if (index < 0 || index >= goals.size()) {
-                                ctx.getSource().sendFeedback(Text.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
+                                ctx.getSource().sendFeedback(Component.literal("[Goals] No goal at index " + index + " (use /ssbu goal list)"));
                                 return 0;
                             }
                             List<MaterialGoalTracker.Goal> parsed = MaterialGoalTracker.parseGoals(List.of(goals.get(index)));
                             if (parsed.isEmpty()) {
-                                ctx.getSource().sendFeedback(Text.literal("[Goals] Could not parse goal at index " + index));
+                                ctx.getSource().sendFeedback(Component.literal("[Goals] Could not parse goal at index " + index));
                                 return 0;
                             }
                             var g = parsed.get(0);
                             var updated = new MaterialGoalTracker.Goal(g.chainId(), g.tierId(), g.targetAmount(), g.baselineBase(), enabled);
                             goals.set(index, updated.rawConfigLine());
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal(
+                            ctx.getSource().sendFeedback(Component.literal(
                                 "[Goals] " + g.chainId() + " (" + g.tierId() + ") sack tracking: " + (enabled ? "ON" : "OFF")));
                             return 1;
                         }))))
@@ -988,7 +988,7 @@ public class Commands {
                     cfg.materialGoals = rewritten;
 
                     SBAdditionsConfig.save();
-                    ctx.getSource().sendFeedback(Text.literal(
+                    ctx.getSource().sendFeedback(Component.literal(
                         "[Goals] Reset all tracking data — sack cache, gain accumulators, and every "
                         + "active goal's progress now start from 0. Open your sacks again to rebuild live tracking."));
                     return 1;
@@ -1008,7 +1008,7 @@ public class Commands {
 
         return ClientCommandManager.literal("statgoal")
             .executes(ctx -> {
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[Stat Goals] Usage: /ssbu statgoal <list|add <statKey> <amount>|remove <index>|clear>  "
                     + "— known stat keys: kill_<mobPattern> (e.g. kill_zombie — underscores = spaces within "
                     + "the pattern too, so kill_zombie_villager targets \"zombie villager\"; fed by KillTracker "
@@ -1019,13 +1019,13 @@ public class Commands {
                 .executes(ctx -> {
                     var progress = StatGoalTracker.computeAll();
                     if (progress.isEmpty()) {
-                        ctx.getSource().sendFeedback(Text.literal("[Stat Goals] None set. Use /ssbu statgoal add <statKey> <amount>"));
+                        ctx.getSource().sendFeedback(Component.literal("[Stat Goals] None set. Use /ssbu statgoal add <statKey> <amount>"));
                         return 1;
                     }
-                    ctx.getSource().sendFeedback(Text.literal("[Stat Goals] " + progress.size() + " active:"));
+                    ctx.getSource().sendFeedback(Component.literal("[Stat Goals] " + progress.size() + " active:"));
                     for (int i = 0; i < progress.size(); i++) {
                         var p = progress.get(i);
-                        ctx.getSource().sendFeedback(Text.literal(String.format("  [%d] %s: %.0f / %.0f (%d%%)",
+                        ctx.getSource().sendFeedback(Component.literal(String.format("  [%d] %s: %.0f / %.0f (%d%%)",
                             i, p.goal().statKey(), p.current(), p.goal().targetAmount(), (int) (p.fraction() * 100))));
                     }
                     return 1;
@@ -1043,7 +1043,7 @@ public class Commands {
                             double amount  = DoubleArgumentType.getDouble(ctx, "amount");
                             SBAdditionsConfig.INSTANCE.statGoals.add(statKey + " " + amount);
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Added: " + statKey + " x" + amount));
+                            ctx.getSource().sendFeedback(Component.literal("[Stat Goals] Added: " + statKey + " x" + amount));
                             return 1;
                         }))))
             .then(ClientCommandManager.literal("remove")
@@ -1052,19 +1052,19 @@ public class Commands {
                         int index = IntegerArgumentType.getInteger(ctx, "index");
                         List<String> goals = SBAdditionsConfig.INSTANCE.statGoals;
                         if (index < 0 || index >= goals.size()) {
-                            ctx.getSource().sendFeedback(Text.literal("[Stat Goals] No goal at index " + index));
+                            ctx.getSource().sendFeedback(Component.literal("[Stat Goals] No goal at index " + index));
                             return 0;
                         }
                         String removed = goals.remove(index);
                         SBAdditionsConfig.save();
-                        ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Removed: " + removed));
+                        ctx.getSource().sendFeedback(Component.literal("[Stat Goals] Removed: " + removed));
                         return 1;
                     })))
             .then(ClientCommandManager.literal("clear")
                 .executes(ctx -> {
                     SBAdditionsConfig.INSTANCE.statGoals.clear();
                     SBAdditionsConfig.save();
-                    ctx.getSource().sendFeedback(Text.literal("[Stat Goals] Cleared all stat goals."));
+                    ctx.getSource().sendFeedback(Component.literal("[Stat Goals] Cleared all stat goals."));
                     return 1;
                 }));
     }
@@ -1074,15 +1074,15 @@ public class Commands {
 
         return ClientCommandManager.literal("config")
             .executes(ctx -> {
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[Config] Usage: /ssbu config <list|get <key>|set <key> <value>|export|import>  (" + CFG.size() + " keys)"));
                 return 1;
             })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
-                    ctx.getSource().sendFeedback(Text.literal("[Config] All settings:"));
+                    ctx.getSource().sendFeedback(Component.literal("[Config] All settings:"));
                     CFG.forEach((k, ce) ->
-                        ctx.getSource().sendFeedback(Text.literal("  " + k + " = " + ce.getter().get())));
+                        ctx.getSource().sendFeedback(Component.literal("  " + k + " = " + ce.getter().get())));
                     return 1;
                 }))
             .then(ClientCommandManager.literal("get")
@@ -1096,10 +1096,10 @@ public class Commands {
                         String key = StringArgumentType.getString(ctx, "key");
                         CE ce = CFG.get(key);
                         if (ce == null) {
-                            ctx.getSource().sendFeedback(Text.literal("[Config] Unknown key: " + key + "  (use /ssbu config list)"));
+                            ctx.getSource().sendFeedback(Component.literal("[Config] Unknown key: " + key + "  (use /ssbu config list)"));
                             return 0;
                         }
-                        ctx.getSource().sendFeedback(Text.literal("[Config] " + key + " = " + ce.getter().get()));
+                        ctx.getSource().sendFeedback(Component.literal("[Config] " + key + " = " + ce.getter().get()));
                         return 1;
                     })))
             .then(ClientCommandManager.literal("set")
@@ -1115,23 +1115,23 @@ public class Commands {
                             String val = StringArgumentType.getString(ctx, "value");
                             CE ce = CFG.get(key);
                             if (ce == null) {
-                                ctx.getSource().sendFeedback(Text.literal("[Config] Unknown key: " + key + "  (use /ssbu config list)"));
+                                ctx.getSource().sendFeedback(Component.literal("[Config] Unknown key: " + key + "  (use /ssbu config list)"));
                                 return 0;
                             }
                             String err = ce.setter().apply(val);
                             if (err != null) {
-                                ctx.getSource().sendFeedback(Text.literal("[Config] Error: " + err));
+                                ctx.getSource().sendFeedback(Component.literal("[Config] Error: " + err));
                                 return 0;
                             }
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[Config] " + key + " = " + ce.getter().get()));
+                            ctx.getSource().sendFeedback(Component.literal("[Config] " + key + " = " + ce.getter().get()));
                             return 1;
                         }))))
             .then(ClientCommandManager.literal("export")
                 .executes(ctx -> {
                     String json = SBAdditionsConfig.exportJson();
                     net.minecraft.client.Minecraft.getInstance().keyboard.setClipboard(json);
-                    ctx.getSource().sendFeedback(Text.literal(
+                    ctx.getSource().sendFeedback(Component.literal(
                         "[Config] Copied your whole config to the clipboard (" + json.length() + " chars) — paste it anywhere to share it."));
                     return 1;
                 }))
@@ -1139,15 +1139,15 @@ public class Commands {
                 .executes(ctx -> {
                     String json = net.minecraft.client.Minecraft.getInstance().keyboard.getClipboard();
                     if (json == null || json.isBlank()) {
-                        ctx.getSource().sendFeedback(Text.literal("[Config] Clipboard is empty — copy a shared config first."));
+                        ctx.getSource().sendFeedback(Component.literal("[Config] Clipboard is empty — copy a shared config first."));
                         return 0;
                     }
                     String err = SBAdditionsConfig.importJson(json);
                     if (err != null) {
-                        ctx.getSource().sendFeedback(Text.literal("[Config] Import failed: " + err));
+                        ctx.getSource().sendFeedback(Component.literal("[Config] Import failed: " + err));
                         return 0;
                     }
-                    ctx.getSource().sendFeedback(Text.literal("[Config] Imported config from clipboard. Reopen any open menu to see the new values."));
+                    ctx.getSource().sendFeedback(Component.literal("[Config] Imported config from clipboard. Reopen any open menu to see the new values."));
                     return 1;
                 }));
     }
@@ -1168,16 +1168,16 @@ public class Commands {
 
         return ClientCommandManager.literal("config")
             .executes(ctx -> {
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[" + featureName + "] Usage: /ssbu " + featureName + " config <list|get <key>|set <key> <value>>  ("
                         + scoped.size() + " keys)"));
                 return 1;
             })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
-                    ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] Settings:"));
+                    ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] Settings:"));
                     scoped.forEach((k, ce) ->
-                        ctx.getSource().sendFeedback(Text.literal("  " + k + " = " + ce.getter().get())));
+                        ctx.getSource().sendFeedback(Component.literal("  " + k + " = " + ce.getter().get())));
                     return 1;
                 }))
             .then(ClientCommandManager.literal("get")
@@ -1191,11 +1191,11 @@ public class Commands {
                         String key = StringArgumentType.getString(ctx, "key");
                         CE ce = scoped.get(key);
                         if (ce == null) {
-                            ctx.getSource().sendFeedback(Text.literal(
+                            ctx.getSource().sendFeedback(Component.literal(
                                 "[" + featureName + "] Unknown key: " + key + "  (use /ssbu " + featureName + " config list)"));
                             return 0;
                         }
-                        ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
+                        ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
                         return 1;
                     })))
             .then(ClientCommandManager.literal("set")
@@ -1211,17 +1211,17 @@ public class Commands {
                             String val = StringArgumentType.getString(ctx, "value");
                             CE ce = scoped.get(key);
                             if (ce == null) {
-                                ctx.getSource().sendFeedback(Text.literal(
+                                ctx.getSource().sendFeedback(Component.literal(
                                     "[" + featureName + "] Unknown key: " + key + "  (use /ssbu " + featureName + " config list)"));
                                 return 0;
                             }
                             String err = ce.setter().apply(val);
                             if (err != null) {
-                                ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] Error: " + err));
+                                ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] Error: " + err));
                                 return 0;
                             }
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
+                            ctx.getSource().sendFeedback(Component.literal("[" + featureName + "] " + key + " = " + ce.getter().get()));
                             return 1;
                         }))));
     }
@@ -1234,7 +1234,7 @@ public class Commands {
         return ClientCommandManager.literal(name)
             .executes(ctx -> {
                 openModMenu(CATEGORY_FOR_COMMAND.get(name));
-                ctx.getSource().sendFeedback(Text.literal(
+                ctx.getSource().sendFeedback(Component.literal(
                     "[" + name + "] Usage: /ssbu " + name + " config <list|get <key>|set <key> <value>>"));
                 return 1;
             })
@@ -1254,21 +1254,21 @@ public class Commands {
         return ClientCommandManager.literal(name)
             .executes(ctx -> {
                 openModMenu(CATEGORY_FOR_COMMAND.get(name));
-                ctx.getSource().sendFeedback(Text.literal("[" + label + "] Usage: /ssbu " + name
+                ctx.getSource().sendFeedback(Component.literal("[" + label + "] Usage: /ssbu " + name
                     + " <list|add <pattern>|remove <pattern>|set <patterns>|clear>  ("
                     + listGetter.get().size() + " entries currently)"));
-                if (formatHint != null) ctx.getSource().sendFeedback(Text.literal("  Format: " + formatHint));
+                if (formatHint != null) ctx.getSource().sendFeedback(Component.literal("  Format: " + formatHint));
                 return 1;
             })
             .then(ClientCommandManager.literal("list")
                 .executes(ctx -> {
                     List<String> list = listGetter.get();
                     if (list.isEmpty()) {
-                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Empty."));
+                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] Empty."));
                     } else {
-                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] " + list.size() + " entries:"));
+                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] " + list.size() + " entries:"));
                         for (int i = 0; i < list.size(); i++)
-                            ctx.getSource().sendFeedback(Text.literal("  " + i + ": " + list.get(i)));
+                            ctx.getSource().sendFeedback(Component.literal("  " + i + ": " + list.get(i)));
                     }
                     return 1;
                 }))
@@ -1283,12 +1283,12 @@ public class Commands {
                         String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                         List<String> list = listGetter.get();
                         if (list.contains(pattern)) {
-                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Already contains: " + pattern));
+                            ctx.getSource().sendFeedback(Component.literal("[" + label + "] Already contains: " + pattern));
                             return 0;
                         }
                         list.add(pattern);
                         SBAdditionsConfig.save();
-                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + pattern));
+                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + pattern));
                         return 1;
                     }))
                 // "add color mithril gold" — same as bare "add", spelled out explicitly so it reads
@@ -1301,18 +1301,18 @@ public class Commands {
                                 String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                                 String colorTok = StringArgumentType.getString(ctx, "color").trim();
                                 if (com.example.sbadditions.EspColor.parseColorTokenARGB(colorTok, 255) == null) {
-                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + colorTok + "\" isn't a valid color (name or hex)."));
+                                    ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + colorTok + "\" isn't a valid color (name or hex)."));
                                     return 0;
                                 }
                                 String entry = pattern + " " + colorTok;
                                 List<String> list = listGetter.get();
                                 if (list.contains(entry)) {
-                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] Already contains: " + entry));
+                                    ctx.getSource().sendFeedback(Component.literal("[" + label + "] Already contains: " + entry));
                                     return 0;
                                 }
                                 list.add(entry);
                                 SBAdditionsConfig.save();
-                                ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + entry));
+                                ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + entry));
                                 return 1;
                             }))))
                 // "add outlined mithril gold black" — pattern + fill color + outline color, one
@@ -1326,22 +1326,22 @@ public class Commands {
                                     String fillTok = StringArgumentType.getString(ctx, "fillColor").trim();
                                     String outlineTok = StringArgumentType.getString(ctx, "outlineColor").trim();
                                     if (com.example.sbadditions.EspColor.parseColorTokenARGB(fillTok, 255) == null) {
-                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + fillTok + "\" isn't a valid color (name or hex)."));
+                                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + fillTok + "\" isn't a valid color (name or hex)."));
                                         return 0;
                                     }
                                     if (com.example.sbadditions.EspColor.parseColorTokenARGB(outlineTok, 255) == null) {
-                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] \"" + outlineTok + "\" isn't a valid color (name or hex)."));
+                                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + outlineTok + "\" isn't a valid color (name or hex)."));
                                         return 0;
                                     }
                                     String entry = pattern + " " + fillTok + " " + outlineTok;
                                     List<String> list = listGetter.get();
                                     if (list.contains(entry)) {
-                                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Already contains: " + entry));
+                                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] Already contains: " + entry));
                                         return 0;
                                     }
                                     list.add(entry);
                                     SBAdditionsConfig.save();
-                                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] Added: " + entry));
+                                    ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + entry));
                                     return 1;
                                 }))))))
             .then(ClientCommandManager.literal("remove")
@@ -1351,10 +1351,10 @@ public class Commands {
                         List<String> list = listGetter.get();
                         if (list.remove(pattern)) {
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Removed: " + pattern));
+                            ctx.getSource().sendFeedback(Component.literal("[" + label + "] Removed: " + pattern));
                             return 1;
                         }
-                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Not found: " + pattern));
+                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] Not found: " + pattern));
                         return 0;
                     })))
             .then(ClientCommandManager.literal("set")
@@ -1368,7 +1368,7 @@ public class Commands {
                         list.clear();
                         for (String t : tokens) if (!t.isBlank()) list.add(t);
                         SBAdditionsConfig.save();
-                        ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                        ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                         return 1;
                     }))
                 // "set list a b c" — same plain-token replace as bare "set", spelled out explicitly
@@ -1381,7 +1381,7 @@ public class Commands {
                             list.clear();
                             for (String t : tokens) if (!t.isBlank()) list.add(t);
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
                         })))
                 // "set color mithril gold prismarine 00ffff" — alternating pattern/color pairs,
@@ -1406,7 +1406,7 @@ public class Commands {
                                 }
                             }
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
                         })))
                 // "set outlined mithril gold ff00ff prismarine 00ffff 000000" — pattern/fill/outline
@@ -1442,14 +1442,14 @@ public class Commands {
                                 }
                             }
                             SBAdditionsConfig.save();
-                            ctx.getSource().sendFeedback(Text.literal("[" + label + "] Set to: " + list));
+                            ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
                         }))))
             .then(ClientCommandManager.literal("clear")
                 .executes(ctx -> {
                     listGetter.get().clear();
                     SBAdditionsConfig.save();
-                    ctx.getSource().sendFeedback(Text.literal("[" + label + "] Cleared."));
+                    ctx.getSource().sendFeedback(Component.literal("[" + label + "] Cleared."));
                     return 1;
                 }));
     }

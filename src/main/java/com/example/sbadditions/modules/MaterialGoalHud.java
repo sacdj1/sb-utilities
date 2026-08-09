@@ -30,18 +30,18 @@ public class MaterialGoalHud {
      *  chain/tier-based one instead of being shoehorned into that model. */
     private record HudRow(String label, double fraction) {}
 
-    private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.materialGoalsHudEnabled) return;
         if (cfg.materialGoals.isEmpty() && cfg.statGoals.isEmpty()) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
         List<MaterialGoalTracker.Progress> materialProgress = MaterialGoalTracker.computeAll(mc);
         List<StatGoalTracker.Progress> statProgress = StatGoalTracker.computeAll();
         if (materialProgress.isEmpty() && statProgress.isEmpty()) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         float scale = cfg.materialGoalsHudScale <= 0 ? 1.0f : cfg.materialGoalsHudScale;
         int padX = 5, padY = 4;
 
@@ -63,12 +63,12 @@ public class MaterialGoalHud {
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.screen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.getX() / sc);
+            int     my   = (int) (mc.mouseHandler.getY() / sc);
 
             boolean over = mx >= cfg.materialGoalsHudX && mx <= cfg.materialGoalsHudX + scaledW
                         && my >= cfg.materialGoalsHudY && my <= cfg.materialGoalsHudY + scaledH;

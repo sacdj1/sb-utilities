@@ -30,8 +30,8 @@ public class TpsHud {
         HudRenderCallback.EVENT.register(TpsHud::render);
     }
 
-    private static void onTick(MinecraftClient mc) {
-        if (mc.world == null) { tickCount = 0; lastMeasure = 0; pingTick = 0; PingTracker.reset(); return; }
+    private static void onTick(Minecraft mc) {
+        if (mc.level == null) { tickCount = 0; lastMeasure = 0; pingTick = 0; PingTracker.reset(); return; }
         tickCount++;
         long now = System.currentTimeMillis();
         if (lastMeasure == 0) { lastMeasure = now; return; }
@@ -53,11 +53,11 @@ public class TpsHud {
 
     private static int colored(int a, int rgb) { return (a << 24) | (rgb & 0xFFFFFF); }
 
-    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.hudTpsEnabled) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getNetworkHandler() == null) return;
 
         int ping = PingTracker.get();
@@ -68,22 +68,22 @@ public class TpsHud {
         String clockLine = cfg.hudClockEnabled
                          ? LocalTime.now().format(DateTimeFormatter.ofPattern(cfg.hudClock12Hour ? "hh:mm:ss a" : "HH:mm:ss")) : null;
 
-        int lineH  = mc.textRenderer.fontHeight;
+        int lineH  = mc.font.fontHeight;
         int padX   = 5, padY = 4;
-        int innerW = Math.max(mc.textRenderer.getWidth(tpsLine),
-                              mc.textRenderer.getWidth(pingLine));
-        if (fpsLine   != null) innerW = Math.max(innerW, mc.textRenderer.getWidth(fpsLine));
-        if (clockLine != null) innerW = Math.max(innerW, mc.textRenderer.getWidth(clockLine));
+        int innerW = Math.max(mc.font.getWidth(tpsLine),
+                              mc.font.getWidth(pingLine));
+        if (fpsLine   != null) innerW = Math.max(innerW, mc.font.getWidth(fpsLine));
+        if (clockLine != null) innerW = Math.max(innerW, mc.font.getWidth(clockLine));
         int lines  = 2 + (fpsLine != null ? 1 : 0) + (clockLine != null ? 1 : 0);
         int boxW   = innerW + padX * 2;
         int boxH   = lineH * lines + padY * 2 + (lines - 1) * 2;
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.screen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int)(mc.mouse.getX() / sc);
-            int     my   = (int)(mc.mouse.getY() / sc);
+            int     mx   = (int)(mc.mouseHandler.getX() / sc);
+            int     my   = (int)(mc.mouseHandler.getY() / sc);
 
             boolean over = mx >= cfg.hudTpsX && mx <= cfg.hudTpsX + boxW
                         && my >= cfg.hudTpsY && my <= cfg.hudTpsY + boxH;
@@ -109,7 +109,7 @@ public class TpsHud {
 
         ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
 
-        if (cfg.hudEditMode && cfg.hudBorderEnabled && mc.currentScreen == null) {
+        if (cfg.hudEditMode && cfg.hudBorderEnabled && mc.screen == null) {
             int rgb    = cfg.hudBorderColor & 0xFFFFFF;
             int border = dragging ? (0xFF000000 | rgb) : (0x80000000 | rgb);
             ctx.fill(x,          y,          x + boxW,     y + 1,        border);
@@ -127,11 +127,11 @@ public class TpsHud {
                       : colored(cfg.hudAlpha, cfg.hudColorBad);
 
         int row = 0;
-        ctx.drawText(mc.textRenderer, tpsLine,  x + padX, y + padY + (lineH + 2) * row++, tpsColor,  true);
-        ctx.drawText(mc.textRenderer, pingLine, x + padX, y + padY + (lineH + 2) * row++, pingColor, true);
+        ctx.drawText(mc.font, tpsLine,  x + padX, y + padY + (lineH + 2) * row++, tpsColor,  true);
+        ctx.drawText(mc.font, pingLine, x + padX, y + padY + (lineH + 2) * row++, pingColor, true);
         if (fpsLine != null)
-            ctx.drawText(mc.textRenderer, fpsLine, x + padX, y + padY + (lineH + 2) * row++, colored(cfg.hudAlpha, cfg.hudColorGood), true);
+            ctx.drawText(mc.font, fpsLine, x + padX, y + padY + (lineH + 2) * row++, colored(cfg.hudAlpha, cfg.hudColorGood), true);
         if (clockLine != null)
-            ctx.drawText(mc.textRenderer, clockLine, x + padX, y + padY + (lineH + 2) * row, colored(cfg.hudAlpha, cfg.hudColorGood), true);
+            ctx.drawText(mc.font, clockLine, x + padX, y + padY + (lineH + 2) * row, colored(cfg.hudAlpha, cfg.hudColorGood), true);
     }
 }

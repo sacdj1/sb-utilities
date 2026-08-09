@@ -46,7 +46,7 @@ public class MobHitbox {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.mob-hitbox",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_MULTIPLY,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -54,7 +54,7 @@ public class MobHitbox {
         WorldRenderEvents.AFTER_ENTITIES.register(MobHitbox::onRender);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         if (warnCooldownTicks > 0) warnCooldownTicks--;
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
@@ -62,11 +62,11 @@ public class MobHitbox {
             cfg.mobHitboxEnabled = !cfg.mobHitboxEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Mob Hitbox] " + (cfg.mobHitboxEnabled ? "ON" : "OFF")), true);
         }
 
-        if (mc.world == null || mc.player == null) { targets = List.of(); return; }
+        if (mc.level == null || mc.player == null) { targets = List.of(); return; }
         if (!cfg.mobHitboxEnabled || cfg.mobHitboxPatterns.isEmpty()) { targets = List.of(); return; }
 
         double rangeSq = cfg.mobHitboxRange * cfg.mobHitboxRange;
@@ -97,20 +97,20 @@ public class MobHitbox {
         // ArmorStand riding above the real mob's head rather than the mob's own name component, so
         // a pattern typed exactly as shown in-game would otherwise never match anything at all.
         List<Entity> namedEntities = new ArrayList<>();
-        for (Entity e : mc.world.getEntities()) {
-            Text name = e.getCustomName();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            Component name = e.getCustomName();
             if (name != null && !name.getString().isBlank()) namedEntities.add(e);
         }
         double nearbyNameRangeSq = 2.5 * 2.5;
 
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity == mc.player) continue;
             double distSq = entity.squaredDistanceTo(mc.player);
             if (distSq > rangeSq) continue;
 
             String typeName    = stripCodes(entity.getType().getName().getString()).toLowerCase();
             String displayName = stripCodes(entity.getDisplayName().getString()).toLowerCase();
-            Text customText    = entity.getCustomName();
+            Component customText    = entity.getCustomName();
             String customName  = customText != null ? stripCodes(customText.getString()).toLowerCase() : "";
 
             String nearbyName = "";
@@ -127,7 +127,7 @@ public class MobHitbox {
                     ? (typeName.equals(p) || displayName.equals(p) || customName.equals(p) || nearbyName.equals(p))
                     : (typeName.contains(p) || displayName.contains(p) || customName.contains(p) || nearbyName.contains(p));
                 if (matched) {
-                    Box bb = entity.getBoundingBox();
+                    AABB bb = entity.getBoundingBox();
                     int color = ep.color() != null ? ep.color() : defaultColor;
                     found.add(new Target(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, distSq, color));
                     break;
@@ -154,9 +154,9 @@ public class MobHitbox {
         if (snapshot.isEmpty()) return;
 
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
-        Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Minecraft mc = Minecraft.getInstance();
+        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.peek();

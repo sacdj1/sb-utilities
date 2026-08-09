@@ -50,8 +50,8 @@ public class MaterialGainTracker {
         ClientTickEvents.END_CLIENT_TICK.register(MaterialGainTracker::onTick);
     }
 
-    private static void onTick(MinecraftClient mc) {
-        if (mc.player == null || mc.world == null) return;
+    private static void onTick(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
 
         if (purchaseSuppressTicks > 0) purchaseSuppressTicks--;
@@ -109,14 +109,14 @@ public class MaterialGainTracker {
      * a material you're ALSO separately tracked as owning (e.g. from inventory mining) doesn't read
      * as a sudden reveal-gain the instant its contents become visible.
      */
-    private static Map<String, Double> combinedByTier(MinecraftClient mc, SBAdditionsConfig cfg,
+    private static Map<String, Double> combinedByTier(Minecraft mc, SBAdditionsConfig cfg,
                                                         Map<String, MaterialChains.Chain> chains,
                                                         Map<String, Double> invOnlyByTier) {
         Map<String, Double> combined = new LinkedHashMap<>(invOnlyByTier);
         for (var e : cfg.materialSackBase.entrySet()) combined.merge(e.getKey(), e.getValue(), Double::sum);
 
         containerJustOpened = false;
-        if (mc.currentScreen instanceof HandledScreen<?> screen
+        if (mc.screen instanceof AbstractContainerScreen<?> screen
                 && !SackScanner.looksLikeSackScreen(screen.getTitle())) {
             var handler = screen.getScreenHandler();
             if (handler.syncId != lastContainerSyncId) {
@@ -196,7 +196,7 @@ public class MaterialGainTracker {
      *  what looks like a real (if implausible) gain. Returns true if the gain was rejected. */
     private static boolean rejectImplausible(double gain, String key) {
         if (gain <= MAX_PLAUSIBLE_TICK_GAIN) return false;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player != null)
             mc.player.sendMessage(net.minecraft.network.chat.Component.literal(
                 "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
@@ -210,8 +210,8 @@ public class MaterialGainTracker {
      * you can sit on for a while without ever actually buying) since those would otherwise suppress
      * real gains for as long as they're open.
      */
-    private static boolean looksLikePurchaseConfirmScreen(MinecraftClient mc) {
-        if (!(mc.currentScreen instanceof HandledScreen<?> screen)) return false;
+    private static boolean looksLikePurchaseConfirmScreen(Minecraft mc) {
+        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return false;
         String title = MaterialChains.stripCodes(screen.getTitle().getString()).toLowerCase();
         return title.contains("confirm purchase") || title.contains("create buy order");
     }

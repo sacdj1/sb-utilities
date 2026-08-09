@@ -32,7 +32,7 @@ import java.util.UUID;
  * warned about — mining areas with Creeper spawns (e.g. the gunpowder-heavy mines) mean one can
  * silently appear right next to you while you're focused on a block, with no vanilla warning
  * besides the hiss just before it detonates. Reskinned SkyBlock creepers still use the real vanilla
- * {@code CreeperEntity} type under the hood, so this catches them regardless of custom name/skin.
+ * {@code Creeper} type under the hood, so this catches them regardless of custom name/skin.
  * <p>
  * Two optional extra filters, both off by default (plain proximity, the original behavior):
  * Require Ignited only counts a creeper once its fuse has actually started (a real, client-synced
@@ -51,7 +51,7 @@ public class CreeperWarning {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.creeper-warning",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_4,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -59,25 +59,25 @@ public class CreeperWarning {
         HudRenderCallback.EVENT.register(CreeperWarning::onHudRender);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         while (toggleKey.wasPressed()) {
             cfg.creeperWarningEnabled = !cfg.creeperWarningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Creeper Warning] " + (cfg.creeperWarningEnabled ? "ON" : "OFF")), true);
         }
         if (!cfg.creeperWarningEnabled) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
-        if (mc.player == null || mc.world == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
+        if (mc.player == null || mc.level == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
 
         double rangeSq = cfg.creeperWarningRange * cfg.creeperWarningRange;
         List<Entity> found = new ArrayList<>();
         Set<UUID> stillMatching = new HashSet<>();
         Set<UUID> stillTracked = new HashSet<>();
 
-        for (Entity entity : mc.world.getEntities()) {
-            if (!(entity instanceof CreeperEntity creeper)) continue;
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof Creeper creeper)) continue;
             if (entity.squaredDistanceTo(mc.player) > rangeSq) continue;
             // SkyBlock creepers are frequently invisible-base entities with the real visual handled
             // separately — warning about something not visibly there reads as a false positive, so
@@ -116,8 +116,8 @@ public class CreeperWarning {
                     cfg.creeperWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.creeperWarningAlert) {
-                mc.player.sendMessage(Text.literal(
-                    "[SSBU] ⚠ Creeper nearby!").formatted(Formatting.RED, Formatting.BOLD), false);
+                mc.player.sendMessage(Component.literal(
+                    "[SSBU] ⚠ Creeper nearby!").formatted(ChatFormatting.RED, ChatFormatting.BOLD), false);
             }
         }
 
@@ -126,22 +126,22 @@ public class CreeperWarning {
         nearby = found;
     }
 
-    private static boolean isFacingPlayer(Entity entity, PlayerEntity player, double thresholdDeg) {
+    private static boolean isFacingPlayer(Entity entity, Player player, double thresholdDeg) {
         double dx = player.getX() - entity.getX();
         double dz = player.getZ() - entity.getZ();
         double angleToPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-        double relative = MathHelper.wrapDegrees(angleToPlayer - entity.getYaw());
+        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYaw());
         return Math.abs(relative) <= thresholdDeg;
     }
 
-    private static void onHudRender(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void onHudRender(DrawContext ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.creeperWarningEnabled || !cfg.creeperWarningArrowEnabled) return;
         List<Entity> snapshot = nearby;
         if (snapshot.isEmpty()) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
 
         int radius = cfg.creeperWarningArrowRadius;
         for (Entity entity : snapshot) {

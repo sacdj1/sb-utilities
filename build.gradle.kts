@@ -33,6 +33,8 @@ dependencies {
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.release.set(25)
+    options.compilerArgs.add("-Xmaxerrs")
+    options.compilerArgs.add("10000")
 }
 
 java {

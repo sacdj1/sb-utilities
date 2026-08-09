@@ -56,7 +56,7 @@ public class BlockHighlight {
 
     // Fallback "shape" for a plain full cube — used both when Respect Block Shape is off, and as
     // the fallback for the rare block whose outline shape is genuinely empty.
-    private static final List<Box> DEFAULT_BOX = List.of(new Box(0, 0, 0, 1, 1, 1));
+    private static final List<AABB> DEFAULT_BOX = List.of(new AABB(0, 0, 0, 1, 1, 1));
 
     private static KeyMapping toggleKey;
     private static volatile List<Target> targets = new ArrayList<>();
@@ -83,7 +83,7 @@ public class BlockHighlight {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.block-highlight",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_2,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -157,7 +157,7 @@ public class BlockHighlight {
      *  no-op (skips straight past the diff) whenever targets hasn't actually changed since last
      *  call, and whenever Mesh Mode has never had anything to bake (the common case — it defaults
      *  off), so this costs essentially nothing while unused. */
-    private static void syncMeshIfChanged(MinecraftClient mc, SBAdditionsConfig cfg) {
+    private static void syncMeshIfChanged(Minecraft mc, SBAdditionsConfig cfg) {
         List<Target> current = targets;
         if (current == lastMeshSourceTargets) return;
         lastMeshSourceTargets = current;
@@ -172,7 +172,7 @@ public class BlockHighlight {
         }
         meshColors = newMesh;
         if (oldMesh.isEmpty() && newMesh.isEmpty()) return;
-        if (mc.world == null) return; // nothing loaded to schedule a rebuild against (e.g. just disconnected)
+        if (mc.level == null) return; // nothing loaded to schedule a rebuild against (e.g. just disconnected)
 
         for (Map.Entry<BlockPos, Target> e : newMesh.entrySet()) {
             if (!e.getValue().equals(oldMesh.get(e.getKey()))) scheduleMeshRebuild(mc, e.getKey());
@@ -186,8 +186,8 @@ public class BlockHighlight {
      *  vanilla uses internally when a real block state changes, just triggered manually here since
      *  nothing about the block itself is actually changing, only what HighlightMeshModel will bake
      *  into it next time it's asked. */
-    private static void scheduleMeshRebuild(MinecraftClient mc, BlockPos pos) {
-        mc.worldRenderer.scheduleBlockRenders(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
+    private static void scheduleMeshRebuild(Minecraft mc, BlockPos pos) {
+        mc.levelRenderer.scheduleBlockRenders(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** "pattern [color] [outlineColor]" per entry. A single trailing color token overrides the
@@ -248,13 +248,13 @@ public class BlockHighlight {
         return false;
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         while (toggleKey.wasPressed()) {
             cfg.blockHighlightEnabled = !cfg.blockHighlightEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Block Highlight] " + (cfg.blockHighlightEnabled ? "ON" : "OFF")), true);
         }
 
@@ -263,8 +263,8 @@ public class BlockHighlight {
         // would otherwise resurrect an already-pruned block the instant it's swapped in.
         List<Target> ready = pendingTargets;
         if (ready != null) {
-            if (cfg.blockHighlightRemoveMinedBlocks && mc.world != null) {
-                net.minecraft.world.level.Level w = mc.world;
+            if (cfg.blockHighlightRemoveMinedBlocks && mc.level != null) {
+                net.minecraft.world.level.Level w = mc.level;
                 List<BlockPattern> revalidatePatterns = buildPatterns(cfg);
                 List<Target> revalidated = new ArrayList<>(ready.size());
                 for (Target t : ready) if (stillMatches(w, t.pos(), revalidatePatterns)) revalidated.add(t);
@@ -275,10 +275,10 @@ public class BlockHighlight {
         }
 
         if (!cfg.blockHighlightEnabled) { targets = new ArrayList<>(); syncMeshIfChanged(mc, cfg); return; }
-        if (mc.player == null || mc.world == null) { targets = new ArrayList<>(); syncMeshIfChanged(mc, cfg); return; }
+        if (mc.player == null || mc.level == null) { targets = new ArrayList<>(); syncMeshIfChanged(mc, cfg); return; }
 
         // Checked every tick (not gated by scanInterval below) — see pruneMinedBlocks above.
-        if (cfg.blockHighlightRemoveMinedBlocks) pruneMinedBlocks(mc.world, buildPatterns(cfg));
+        if (cfg.blockHighlightRemoveMinedBlocks) pruneMinedBlocks(mc.level, buildPatterns(cfg));
 
         // Covers every way targets can have changed since the last check: this tick's scan swap-in
         // above, pruneMinedBlocks just now, or a removeMinedBlock() block-break event that fired
@@ -301,7 +301,7 @@ public class BlockHighlight {
         final int r = cfg.blockHighlightUnlimitedScanRadius
             ? mc.options.getClampedViewDistance() * 16
             : cfg.blockHighlightScanRadius;
-        final net.minecraft.world.level.Level world = mc.world;
+        final net.minecraft.world.level.Level world = mc.level;
         final int defaultColor = (cfg.blockHighlightAlpha << 24) | (cfg.blockHighlightColorR << 16) | (cfg.blockHighlightColorG << 8) | cfg.blockHighlightColorB;
 
         // Coarse "can't possibly be visible" pre-filter: skip positions well outside the player's
@@ -314,8 +314,8 @@ public class BlockHighlight {
         // Skipped entirely in Mesh Mode — see the meshMode check at the actual filter below for why:
         // it turns "which positions are matched" into something that changes just from turning the
         // camera, and Mesh Mode reacts to every such change with a real chunk mesh rebuild.
-        final Vec3d eyePos = mc.player.getCameraPosVec(1.0f);
-        final Vec3d look = mc.player.getRotationVec(1.0f);
+        final Vec3 eyePos = mc.player.getCameraPosVec(1.0f);
+        final Vec3 look = mc.player.getRotationVec(1.0f);
         final double fovHalfDeg = (mc.options.getFov().getValue() / 2.0) + cfg.blockHighlightViewConeMarginDegrees;
         final double cosHalfFov = Math.cos(Math.toRadians(Math.min(fovHalfDeg, 179.0)));
         final double nearFieldDistSq = 6.0 * 6.0; // always considered regardless of angle
@@ -426,9 +426,9 @@ public class BlockHighlight {
         // Mesh Mode bakes highlight quads straight into the chunk mesh (see HighlightMeshModel /
         // syncMeshIfChanged) — drawing this separate overlay on top of that too would double them up.
         if (cfg.blockHighlightMeshMode) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
-        Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Minecraft mc = Minecraft.getInstance();
+        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.peek();
@@ -557,9 +557,9 @@ public class BlockHighlight {
             // scan — real per-sub-box occlusion within the shape would need re-checking geometry
             // against the world at render time, every frame, for comparatively little visual benefit
             // over reusing the already-correct whole-block gating.
-            List<Box> boxes = DEFAULT_BOX;
+            List<AABB> boxes = DEFAULT_BOX;
             if (respectShape) {
-                var shape = mc.world.getBlockState(t.pos()).getOutlineShape(mc.world, t.pos());
+                var shape = mc.level.getBlockState(t.pos()).getOutlineShape(mc.level, t.pos());
                 if (!shape.isEmpty()) boxes = shape.getBoundingBoxes();
             }
 
@@ -567,7 +567,7 @@ public class BlockHighlight {
             // depth as the real block face behind it — otherwise this depth-tested pass z-fights
             // against the world's own geometry and flickers.
             float eps = EspRenderer.EDGE_EPS;
-            for (Box box : boxes) {
+            for (AABB box : boxes) {
                 float x0 = x + (float) box.minX - eps, y0 = y + (float) box.minY - eps, z0 = z + (float) box.minZ - eps;
                 float x1 = x + (float) box.maxX + eps, y1 = y + (float) box.maxY + eps, z1 = z + (float) box.maxZ + eps;
 

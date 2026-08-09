@@ -63,7 +63,7 @@ public class DeployHelper {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.deploy-helper",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_3,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -99,17 +99,17 @@ public class DeployHelper {
         return new Rule(raw, pattern, durationSec, bufferSec);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         while (toggleKey.wasPressed()) {
             SBAdditionsConfig.INSTANCE.deployHelperEnabled = !SBAdditionsConfig.INSTANCE.deployHelperEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Deploy Helper] " + (SBAdditionsConfig.INSTANCE.deployHelperEnabled ? "ON" : "OFF")), true);
         }
 
         tickCounter++;
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         // Edge-detect the use key ourselves via isPressed() (not wasPressed()) so we don't
         // consume/interfere with vanilla's own press counter for actually using items.
@@ -131,7 +131,7 @@ public class DeployHelper {
         // Server-swap detection via a real signal (Minecraft's own level-loading screen closing,
         // not a heuristic) — a timer tracked on the island you just left is stale the moment you
         // arrive somewhere new, since each island is a genuinely separate backend server.
-        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
+        boolean loadingScreenNow = mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow && cfg.deployHelperResetTimerOnIslandChange) {
             serverSwapPendingAtTick = tickCounter + Math.max(0, cfg.deployHelperServerSwapDelayTicks);
         }
@@ -182,7 +182,7 @@ public class DeployHelper {
         }
     }
 
-    private static int findHotbarSlot(MinecraftClient mc, String pattern) {
+    private static int findHotbarSlot(Minecraft mc, String pattern) {
         for (int i = 0; i < 9; i++) {
             if (matches(mc.player.getInventory().getStack(i), pattern)) return i;
         }
@@ -194,16 +194,16 @@ public class DeployHelper {
         String displayName = stack.getName().getString().replaceAll("§.", "").toLowerCase();
         String normPat      = pattern.toLowerCase().replace('_', ' ');
         if (displayName.contains(normPat)) return true;
-        String registryId = Registries.ITEM.getId(stack.getItem()).toString().toLowerCase();
+        String registryId = BuiltInRegistries.ITEM.getId(stack.getItem()).toString().toLowerCase();
         return registryId.contains(pattern.toLowerCase());
     }
 
     // ── HUD ──────────────────────────────────────────────────────────────────
 
-    private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.deployHelperEnabled || !cfg.deployHelperHudEnabled) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || cfg.deployHelperRules.isEmpty()) return;
 
         List<String> lines = new ArrayList<>();
@@ -232,7 +232,7 @@ public class DeployHelper {
         }
         if (lines.isEmpty()) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         float scale = cfg.deployHelperHudScale <= 0 ? 1.0f : cfg.deployHelperHudScale;
         int lineH  = tr.fontHeight;
         int padX = 5, padY = 4;
@@ -243,12 +243,12 @@ public class DeployHelper {
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.screen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.getX() / sc);
+            int     my   = (int) (mc.mouseHandler.getY() / sc);
 
             boolean over = mx >= cfg.deployHelperHudX && mx <= cfg.deployHelperHudX + scaledW
                         && my >= cfg.deployHelperHudY && my <= cfg.deployHelperHudY + scaledH;

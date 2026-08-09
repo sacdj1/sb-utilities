@@ -65,19 +65,19 @@ public class SBAdditionsClient implements ClientModInitializer {
 
         KeyMapping goalScreenKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.goal-screen",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_6,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (goalScreenKey.wasPressed()) {
-                if (mc.currentScreen == null) mc.setScreen(new MaterialGoalScreen());
+                if (mc.screen == null) mc.setScreen(new MaterialGoalScreen());
             }
         });
 
         KeyMapping configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.config-overview",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_9,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -85,7 +85,7 @@ public class SBAdditionsClient implements ClientModInitializer {
             while (configKey.wasPressed()) {
                 if (mc.player == null) return;
                 SBAdditionsConfig c = SBAdditionsConfig.INSTANCE;
-                mc.player.sendMessage(Text.literal("=== SB Utilities — click to toggle ===").formatted(Formatting.GOLD), false);
+                mc.player.sendMessage(Component.literal("=== SB Utilities — click to toggle ===").formatted(ChatFormatting.GOLD), false);
                 mc.player.sendMessage(row("Wind HUD",     "wind.enabled",            c.windEnabled)
                     .append("  ").append(row("Tool Swap",    "toolswap.enabled",        c.toolSwapEnabled)), false);
                 mc.player.sendMessage(row("Weapon Swap",  "toolswap.weapon_enabled",  c.toolSwapWeaponEnabled)
@@ -106,19 +106,19 @@ public class SBAdditionsClient implements ClientModInitializer {
 
         KeyMapping profileScreenKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.profile-screen",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_CONTROL,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             while (profileScreenKey.wasPressed()) {
-                if (mc.currentScreen == null) mc.setScreen(new ConfigProfileScreen());
+                if (mc.screen == null) mc.setScreen(new ConfigProfileScreen());
             }
         });
 
         KeyMapping hudEditKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.hud-edit-mode",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_ADD,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -127,36 +127,36 @@ public class SBAdditionsClient implements ClientModInitializer {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.hudEditMode = !cfg.hudEditMode;
                 SBAdditionsConfig.save();
-                if (mc.currentScreen == null && !cfg.hudEditMode) mc.mouse.lockCursor();
+                if (mc.screen == null && !cfg.hudEditMode) mc.mouseHandler.lockCursor();
                 if (mc.player != null)
-                    mc.player.sendMessage(Text.literal(
+                    mc.player.sendMessage(Component.literal(
                         "[HUD Edit Mode] " + (cfg.hudEditMode ? "ON — drag any HUD element with the mouse" : "OFF")), true);
             }
             // Dragging HUD elements needs an actual free-moving cursor, not the normal in-game
             // grabbed/hidden mouse (which just rotates the camera) — vanilla re-grabs the cursor
             // every frame whenever no Screen is open, so a one-time unlockCursor() call on toggle
             // gets immediately undone; this has to keep re-asserting it every tick instead.
-            if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.currentScreen == null && mc.mouse.isCursorLocked()) {
-                mc.mouse.unlockCursor();
+            if (SBAdditionsConfig.INSTANCE.hudEditMode && mc.screen == null && mc.mouseHandler.isCursorLocked()) {
+                mc.mouseHandler.unlockCursor();
             }
         });
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.currentScreen != null) return;
+            if (!SBAdditionsConfig.INSTANCE.hudEditMode || mc.screen != null) return;
             String msg = "HUD EDIT MODE — drag HUD elements with the mouse, press Numpad + to exit";
-            int w = mc.textRenderer.getWidth(msg);
+            int w = mc.font.getWidth(msg);
             int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
             ctx.fill(x - 4, 2, x + w + 4, 14, 0xA0000000);
-            ctx.drawText(mc.textRenderer, msg, x, 4, 0xFFFFFF55, true);
+            ctx.drawText(mc.font, msg, x, 4, 0xFFFFFF55, true);
         });
     }
 
-    private static MutableText row(String label, String key, boolean value) {
+    private static MutableComponent row(String label, String key, boolean value) {
         String cmd = "/ssbu config set " + key + " toggle";
         Style style = Style.EMPTY.withClickEvent(new ClickEvent.RunCommand(cmd));
-        MutableText status = value
-            ? Text.literal("[ON]").formatted(Formatting.GREEN)
-            : Text.literal("[OFF]").formatted(Formatting.RED);
-        return Text.literal(label + ": ").formatted(Formatting.WHITE).append(status.setStyle(style));
+        MutableComponent status = value
+            ? Component.literal("[ON]").formatted(ChatFormatting.GREEN)
+            : Component.literal("[OFF]").formatted(ChatFormatting.RED);
+        return Component.literal(label + ": ").formatted(ChatFormatting.WHITE).append(status.setStyle(style));
     }
 }

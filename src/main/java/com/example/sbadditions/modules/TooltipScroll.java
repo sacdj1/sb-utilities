@@ -18,7 +18,7 @@ public class TooltipScroll {
 
     public static void init() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (!(screen instanceof HandledScreen<?>)) return;
+            if (!(screen instanceof AbstractContainerScreen<?>)) return;
             offset = 0;
             lastSlot = null;
             ScreenMouseEvents.beforeMouseScroll(screen).register((scr, mouseX, mouseY, horizontal, vertical) -> {

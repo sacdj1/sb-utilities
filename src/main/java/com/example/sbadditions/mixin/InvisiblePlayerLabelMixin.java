@@ -21,7 +21,7 @@ public class InvisiblePlayerLabelMixin {
     private void sbux$forceInvisiblePlayerLabel(LivingEntity entity, double squaredDistance,
                                                  CallbackInfoReturnable<Boolean> cir) {
         if (SBAdditionsConfig.INSTANCE.invisPlayerShowNameTag
-                && entity instanceof PlayerEntity
+                && entity instanceof Player
                 && entity.isInvisible()) {
             cir.setReturnValue(true);
         }

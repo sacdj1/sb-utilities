@@ -38,7 +38,7 @@ public class HeldItemHud {
     private static double  timersDragOffsetX = 0;
     private static double  timersDragOffsetY = 0;
 
-    // ItemCooldownManager exposes isCoolingDown()/getCooldownProgress() per-stack, but nothing to
+    // ItemCooldowns exposes isCoolingDown()/getCooldownProgress() per-stack, but nothing to
     // enumerate everything currently active — reflection into its private entries map is the only
     // way to build a "list every active cooldown" widget without needing a user-maintained watch
     // list of item patterns. Reflected once and cached, not per-frame.
@@ -49,16 +49,16 @@ public class HeldItemHud {
         HudRenderCallback.EVENT.register(HeldItemHud::render);
     }
 
-    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
 
         if (cfg.heldItemHudEnabled) renderHeldItem(ctx, mc, cfg, tickCounter);
         if (cfg.cooldownTimersHudEnabled) renderCooldownTimers(ctx, mc, cfg);
     }
 
-    private static void renderHeldItem(DrawContext ctx, MinecraftClient mc, SBAdditionsConfig cfg, RenderTickCounter tickCounter) {
+    private static void renderHeldItem(DrawContext ctx, Minecraft mc, SBAdditionsConfig cfg, DeltaTracker tickCounter) {
         ItemStack stack = mc.player.getMainHandStack();
         if (stack.isEmpty()) return;
 
@@ -71,12 +71,12 @@ public class HeldItemHud {
             SBAdditionsConfig.save();
         }
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.screen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.getX() / sc);
+            int     my   = (int) (mc.mouseHandler.getY() / sc);
 
             boolean over = mx >= cfg.heldItemHudX && mx <= cfg.heldItemHudX + size
                         && my >= cfg.heldItemHudY && my <= cfg.heldItemHudY + size;
@@ -104,7 +104,7 @@ public class HeldItemHud {
 
         // Same formula as vanilla's DrawContext.drawCooldownProgress (private, hence reproduced
         // here): a semi-transparent white bar that wipes away top-down as the cooldown completes.
-        float progress = mc.player.getItemCooldownManager().getCooldownProgress(stack, tickCounter.getTickProgress(true));
+        float progress = mc.player.getCooldowns().getCooldownProgress(stack, tickCounter.getTickProgress(true));
         if (progress > 0f) {
             int y1 = (int) Math.floor(16 * (1 - progress));
             int y2 = y1 + (int) Math.ceil(16 * progress);
@@ -113,11 +113,11 @@ public class HeldItemHud {
         ctx.getMatrices().popMatrix();
     }
 
-    private static void renderCooldownTimers(DrawContext ctx, MinecraftClient mc, SBAdditionsConfig cfg) {
+    private static void renderCooldownTimers(DrawContext ctx, Minecraft mc, SBAdditionsConfig cfg) {
         List<String> lines = activeCooldownLines(mc);
         if (lines.isEmpty()) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         float scale = cfg.cooldownTimersHudScale <= 0 ? 1.0f : cfg.cooldownTimersHudScale;
         int lineH = tr.fontHeight;
         int padX = 5, padY = 4;
@@ -134,12 +134,12 @@ public class HeldItemHud {
             SBAdditionsConfig.save();
         }
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
+        if (cfg.hudEditMode && mc.screen == null) {
             long    win  = mc.getWindow().getHandle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            int     mx   = (int) (mc.mouseHandler.getX() / sc);
+            int     my   = (int) (mc.mouseHandler.getY() / sc);
 
             boolean over = mx >= cfg.cooldownTimersHudX && mx <= cfg.cooldownTimersHudX + scaledW
                         && my >= cfg.cooldownTimersHudY && my <= cfg.cooldownTimersHudY + scaledH;
@@ -172,14 +172,14 @@ public class HeldItemHud {
 
     /** One "Item Name: X.Xs" line per currently-active cooldown, longest-remaining first. */
     @SuppressWarnings("unchecked")
-    private static List<String> activeCooldownLines(MinecraftClient mc) {
+    private static List<String> activeCooldownLines(Minecraft mc) {
         List<String> lines = new ArrayList<>();
         if (reflectionFailed) return lines;
 
-        ItemCooldownManager mgr = mc.player.getItemCooldownManager();
+        ItemCooldowns mgr = mc.player.getCooldowns();
         try {
             if (entriesField == null) {
-                entriesField = ItemCooldownManager.class.getDeclaredField("entries");
+                entriesField = ItemCooldowns.class.getDeclaredField("entries");
                 entriesField.setAccessible(true);
             }
             Map<Identifier, ?> entries = (Map<Identifier, ?>) entriesField.get(mgr);
@@ -191,7 +191,7 @@ public class HeldItemHud {
                 int endTick = (int) entry.getClass().getMethod("endTick").invoke(entry);
                 int remainingTicks = endTick - currentTick;
                 if (remainingTicks <= 0) continue;
-                Item item = Registries.ITEM.get(e.getKey());
+                Item item = BuiltInRegistries.ITEM.get(e.getKey());
                 String name = item != null ? new ItemStack(item).getName().getString() : e.getKey().getPath();
                 active.add(new Active(name, remainingTicks / 20f));
             }
@@ -203,10 +203,10 @@ public class HeldItemHud {
         return lines;
     }
 
-    /** ItemCooldownManager's own tick counter is private too — reflected the same way, cached
+    /** ItemCooldowns's own tick counter is private too — reflected the same way, cached
      *  reuse of the class lookup avoided since this is only called while entries is non-empty. */
-    private static int tickOf(ItemCooldownManager mgr) throws ReflectiveOperationException {
-        Field f = ItemCooldownManager.class.getDeclaredField("tick");
+    private static int tickOf(ItemCooldowns mgr) throws ReflectiveOperationException {
+        Field f = ItemCooldowns.class.getDeclaredField("tick");
         f.setAccessible(true);
         return f.getInt(mgr);
     }

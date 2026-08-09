@@ -28,7 +28,7 @@ final class EspRenderer {
         .withCull(false)
         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST) // ESP: visible through walls
         .build();
-    private static final RenderLayer ESP_QUADS = RenderLayer.of(
+    private static final RenderType ESP_QUADS = RenderType.of(
         "sb_additions_esp_quads",
         RenderSetup.builder(ESP_QUAD_PIPELINE)
             .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
@@ -43,7 +43,7 @@ final class EspRenderer {
         .withLocation(Identifier.of("sb-additions", "pipeline/highlight_quads"))
         .withCull(false)
         .build();
-    private static final RenderLayer HIGHLIGHT_QUADS = RenderLayer.of(
+    private static final RenderType HIGHLIGHT_QUADS = RenderType.of(
         "sb_additions_highlight_quads",
         RenderSetup.builder(HIGHLIGHT_QUAD_PIPELINE)
             .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
@@ -62,7 +62,7 @@ final class EspRenderer {
         .withCull(false)
         .withBlend(BlendFunction.OVERLAY)
         .build();
-    private static final RenderLayer TINT_QUADS = RenderLayer.of(
+    private static final RenderType TINT_QUADS = RenderType.of(
         "sb_additions_tint_quads",
         RenderSetup.builder(TINT_QUAD_PIPELINE)
             .outputTarget(OutputTarget.ITEM_ENTITY_TARGET)
@@ -70,18 +70,18 @@ final class EspRenderer {
             .build()
     );
 
-    static RenderLayer linesLayer() {
+    static RenderType linesLayer() {
         return ESP_QUADS;
     }
 
     /** Depth-tested layer — for highlight-style rendering that should stay hidden behind walls. */
-    static RenderLayer highlightLayer() {
+    static RenderType highlightLayer() {
         return HIGHLIGHT_QUADS;
     }
 
     /** Depth-tested, same as highlightLayer(), but blended as a tint on the block's own rendered
      *  color instead of a flat fill on top of it — see TINT_QUAD_PIPELINE above. */
-    static RenderLayer tintLayer() {
+    static RenderType tintLayer() {
         return TINT_QUADS;
     }
 

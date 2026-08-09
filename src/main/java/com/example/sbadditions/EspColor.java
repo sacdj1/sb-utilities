@@ -8,13 +8,13 @@ public final class EspColor {
     private EspColor() {}
 
     /** Parses a color token as either a standard Minecraft chat color name (e.g. "gold", matched
-     *  against {@link Formatting}) or a hex RGB value ("#RRGGBB", "0xRRGGBB", or bare "RRGGBB") —
+     *  against {@link ChatFormatting}) or a hex RGB value ("#RRGGBB", "0xRRGGBB", or bare "RRGGBB") —
      *  null if it's neither. Named colors are checked first since they're never valid hex on their
-     *  own (Formatting names aren't hex digits), so there's no ambiguity between the two forms. */
+     *  own (ChatFormatting names aren't hex digits), so there's no ambiguity between the two forms. */
     public static Integer parseColorToken(String token) {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
-        Formatting named = Formatting.byName(t.toUpperCase().replace(' ', '_'));
+        ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
         if (named != null && named.getColorValue() != null) return named.getColorValue();
         try {
             return Integer.parseInt(t.replaceFirst("^(#|0x)", ""), 16) & 0xFFFFFF;
@@ -27,14 +27,14 @@ public final class EspColor {
      *  byte) instead of bare RGB, and lets a token carry its own alpha: 8 hex digits are read as
      *  {@code RRGGBBAA} (alpha in the low byte, CSS-style — the low byte is the natural "last digits
      *  typed" position, unlike Minecraft's own 0xAARRGGBB convention which would put it first). Any
-     *  other form (6-digit hex, "0x"-prefixed, named {@link Formatting} colors) has no alpha of its
+     *  other form (6-digit hex, "0x"-prefixed, named {@link ChatFormatting} colors) has no alpha of its
      *  own and falls back to {@code defaultAlpha} — this is what keeps every existing 6-digit/named
      *  color entry behaving exactly as before (globally alpha'd via blockHighlightAlpha) while still
      *  letting a specific pattern or cycle-list entry opt into its own independent opacity. */
     public static Integer parseColorTokenARGB(String token, int defaultAlpha) {
         if (token == null || token.isBlank()) return null;
         String t = token.trim();
-        Formatting named = Formatting.byName(t.toUpperCase().replace(' ', '_'));
+        ChatFormatting named = ChatFormatting.byName(t.toUpperCase().replace(' ', '_'));
         if (named != null && named.getColorValue() != null) {
             return (clampByte(defaultAlpha) << 24) | named.getColorValue();
         }

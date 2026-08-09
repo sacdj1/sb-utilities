@@ -16,19 +16,19 @@ import net.minecraft.util.Mth;
 final class DirectionArrow {
     private DirectionArrow() {}
 
-    static void draw(DrawContext ctx, MinecraftClient mc, Entity target, int radius, int color) {
+    static void draw(DrawContext ctx, Minecraft mc, Entity target, int radius, int color) {
         double dx = target.getX() - mc.player.getX();
         double dy = (target.getY() + target.getHeight() / 2.0) - mc.player.getEyeY();
         double dz = target.getZ() - mc.player.getZ();
         double horizDist = Math.sqrt(dx * dx + dz * dz);
 
         double yawToTarget = Math.toDegrees(Math.atan2(-dx, dz));
-        double relativeYaw = MathHelper.wrapDegrees(yawToTarget - mc.player.getYaw());
+        double relativeYaw = Mth.wrapDegrees(yawToTarget - mc.player.getYRot());
 
         // Same sign convention as vanilla pitch (down = positive): a target below eye level needs
         // a positive pitch to look directly at it.
         double pitchToTarget = Math.toDegrees(Math.atan2(-dy, horizDist));
-        double relativePitch = MathHelper.wrapDegrees(pitchToTarget - mc.player.getPitch());
+        double relativePitch = Mth.wrapDegrees(pitchToTarget - mc.player.getXRot());
 
         // Treat (relativeYaw, relativePitch) as a flat 2D offset from screen center — not a
         // mathematically perfect projection at extreme angles, but a good, simple approximation

@@ -32,17 +32,17 @@ public class AutoThrowExpBottles {
         ClientTickEvents.END_CLIENT_TICK.register(AutoThrowExpBottles::onTick);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.autoThrowExpBottlesEnabled) { cooldownTicks = 0; return; }
-        if (mc.player == null || mc.world == null || mc.currentScreen != null) { cooldownTicks = 0; return; }
+        if (mc.player == null || mc.level == null || mc.screen != null) { cooldownTicks = 0; return; }
         if (!mc.options.useKey.isPressed()) { cooldownTicks = 0; return; }
         if (!matchesConfiguredBottle(mc)) { cooldownTicks = 0; return; }
 
         if (cooldownTicks > 0) { cooldownTicks--; return; }
 
-        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.interactItem(mc.player, InteractionHand.MAIN_HAND);
+        mc.player.swingHand(InteractionHand.MAIN_HAND);
 
         int min = Math.max(1, Math.min(cfg.autoThrowExpBottlesMinTicks, cfg.autoThrowExpBottlesMaxTicks));
         int max = Math.max(min, cfg.autoThrowExpBottlesMaxTicks);
@@ -52,7 +52,7 @@ public class AutoThrowExpBottles {
     /** Whether the held item's display name EXACTLY matches (case-insensitive, underscores =
      *  spaces) one of {@code autoThrowExpBottlesPatterns} — see the class doc for why this can't
      *  be a substring match like every other pattern list in this mod. */
-    private static boolean matchesConfiguredBottle(MinecraftClient mc) {
+    private static boolean matchesConfiguredBottle(Minecraft mc) {
         var stack = mc.player.getMainHandStack();
         if (stack.isEmpty()) return false;
         String name = stack.getName().getString().replaceAll("§.", "").toLowerCase().trim();

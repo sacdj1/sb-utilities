@@ -38,16 +38,16 @@ public class SackScanner {
         lastSlotHash = 0;
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         if (!SBAdditionsConfig.INSTANCE.materialGoalsSackTracking) return;
-        if (mc.player == null || !(mc.currentScreen instanceof HandledScreen<?> screen)) {
+        if (mc.player == null || !(mc.screen instanceof AbstractContainerScreen<?> screen)) {
             lastSyncId   = -1;
             lastSlotHash = 0;
             return;
         }
         if (!looksLikeSackScreen(screen.getTitle())) return;
 
-        ScreenHandler handler = screen.getScreenHandler();
+        AbstractContainerMenu handler = screen.getScreenHandler();
         if (handler.syncId != lastSyncId) {
             lastSyncId   = handler.syncId;
             lastSlotHash = 0;
@@ -100,7 +100,7 @@ public class SackScanner {
         if (changed) SBAdditionsConfig.save();
     }
 
-    static boolean looksLikeSackScreen(Text title) {
+    static boolean looksLikeSackScreen(Component title) {
         String t = MaterialChains.stripCodes(title.getString()).toLowerCase();
         if (t.equals("sack of sacks") || t.equals("sacks")) return false;
         return t.contains("sack");
@@ -111,9 +111,9 @@ public class SackScanner {
         Matcher m = STORED_PATTERN.matcher(MaterialChains.stripCodes(stack.getName().getString()));
         if (m.find()) return parseLong(m.group(1));
 
-        LoreComponent lore = stack.get(DataComponentTypes.LORE);
+        ItemLore lore = stack.get(DataComponents.LORE);
         if (lore != null) {
-            for (Text line : lore.lines()) {
+            for (Component line : lore.lines()) {
                 Matcher lm = STORED_PATTERN.matcher(MaterialChains.stripCodes(line.getString()));
                 if (lm.find()) return parseLong(lm.group(1));
             }

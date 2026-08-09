@@ -22,14 +22,14 @@ import java.util.List;
  * this just redraws it with {@link TooltipScroll}'s offset applied and cancels the original draw
  * once the player has actually scrolled past line 0.
  */
-@Mixin(HandledScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public abstract class TooltipScrollMixin {
 
     @Shadow
     protected Slot focusedSlot;
 
     @Shadow
-    protected List<Text> getTooltipFromItem(ItemStack stack) {
+    protected List<Component> getTooltipFromItem(ItemStack stack) {
         throw new AssertionError();
     }
 
@@ -42,29 +42,29 @@ public abstract class TooltipScrollMixin {
         if (slot == null || !slot.hasStack()) return;
 
         TooltipScroll.noteSlot(slot);
-        List<Text> lines = this.getTooltipFromItem(slot.getStack());
+        List<Component> lines = this.getTooltipFromItem(slot.getStack());
         if (lines.size() <= 1) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
         if (cfg.scrollableTooltipsRemoveLines) {
             int offset = TooltipScroll.offset(lines.size() - 1);
             if (offset <= 0) return;
-            context.drawTooltip(mc.textRenderer, lines.subList(offset, lines.size()), x, y);
+            context.drawTooltip(mc.font, lines.subList(offset, lines.size()), x, y);
             ci.cancel();
             return;
         }
 
         // Default: pan the whole tooltip block up instead of dropping lines — nothing is ever
         // hidden, scrolling just brings whatever ran off the bottom edge into view.
-        int lineHeight = mc.textRenderer.fontHeight + 2;
+        int lineHeight = mc.font.fontHeight + 2;
         int screenHeight = mc.getWindow().getScaledHeight();
         int visibleCapacity = Math.max(1, (screenHeight - y - 6) / lineHeight);
         int maxOffsetLines = Math.max(0, lines.size() - visibleCapacity);
         int offset = TooltipScroll.offset(maxOffsetLines);
         if (offset <= 0) return;
 
-        context.drawTooltip(mc.textRenderer, lines, x, y - offset * lineHeight);
+        context.drawTooltip(mc.font, lines, x, y - offset * lineHeight);
         ci.cancel();
     }
 }

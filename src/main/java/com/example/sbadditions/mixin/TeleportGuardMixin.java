@@ -22,28 +22,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * noticed the respawn happened, so the "just respawned" state wasn't recorded in time to suppress it).
  * <p>
  * ALSO hooks health updates directly: Hypixel SkyBlock runs its own custom combat system (damage
- * shown via action bar text, not vanilla hearts) — a real {@code PlayerRespawnS2CPacket} isn't
+ * shown via action bar text, not vanilla hearts) — a real {@code ClientboundRespawnPacket} isn't
  * guaranteed to be sent on the same timeline as the actual death, since a "death" here is really
  * just the server driving vanilla health down to 0 (still real HP under the hood — that's what
  * makes {@code LivingEntity.isDead()} correctly flip). Watching health hit 0 directly, over the
  * actual packet rather than a tick-polled read of it, catches the death moment itself regardless
  * of whether/when a respawn packet follows.
  */
-@Mixin(ClientPlayNetworkHandler.class)
+@Mixin(ClientPacketListener.class)
 public class TeleportGuardMixin {
 
     @Inject(method = "onPlayerPositionLook", at = @At("HEAD"))
-    private void ssbu$onServerReposition(PlayerPositionLookS2CPacket packet, CallbackInfo ci) {
+    private void ssbu$onServerReposition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         TeleportGuard.onServerReposition();
     }
 
     @Inject(method = "onPlayerRespawn", at = @At("HEAD"))
-    private void ssbu$onServerRespawn(PlayerRespawnS2CPacket packet, CallbackInfo ci) {
+    private void ssbu$onServerRespawn(ClientboundRespawnPacket packet, CallbackInfo ci) {
         TeleportGuard.onRespawnPacket();
     }
 
     @Inject(method = "onHealthUpdate", at = @At("HEAD"))
-    private void ssbu$onHealthUpdate(HealthUpdateS2CPacket packet, CallbackInfo ci) {
+    private void ssbu$onHealthUpdate(ClientboundSetHealthPacket packet, CallbackInfo ci) {
         if (packet.getHealth() <= 0f) TeleportGuard.onRespawnPacket();
     }
 }

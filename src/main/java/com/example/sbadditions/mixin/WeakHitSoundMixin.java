@@ -22,12 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SoundManager.class)
 public class WeakHitSoundMixin {
 
-    @Inject(method = "play(Lnet/minecraft/client/sound/SoundInstance;)Lnet/minecraft/client/sound/SoundSystem$PlayResult;",
+    @Inject(method = "play(Lnet/minecraft/client/sound/SoundInstance;)Lnet/minecraft/client/sound/SoundEngine$PlayResult;",
             at = @At("HEAD"), cancellable = true)
-    private void onPlay(SoundInstance sound, CallbackInfoReturnable<SoundSystem.PlayResult> cir) {
+    private void onPlay(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         if (SBAdditionsConfig.INSTANCE.muteWeakHitSound
                 && sound.getId().equals(SoundEvents.ENTITY_PLAYER_ATTACK_WEAK.id())) {
-            cir.setReturnValue(SoundSystem.PlayResult.NOT_STARTED);
+            cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
         }
     }
 }

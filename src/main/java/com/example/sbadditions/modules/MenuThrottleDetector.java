@@ -46,7 +46,7 @@ public class MenuThrottleDetector {
         // within the cooldown window rather than just skip-and-reset it.
         if (cooldownTicks > 0) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (mc.player == null) return;
 
@@ -63,7 +63,7 @@ public class MenuThrottleDetector {
             "[Menu Limit] Detected (%d) — wait ~%.0fs before clicking again.",
             throttleCount, cfg.menuThrottleCooldownSec), 0xFFFF5555);
 
-        if (cfg.menuThrottleAutoClose && mc.currentScreen instanceof HandledScreen<?>) {
+        if (cfg.menuThrottleAutoClose && mc.screen instanceof AbstractContainerScreen<?>) {
             mc.player.closeHandledScreen();
         }
     }

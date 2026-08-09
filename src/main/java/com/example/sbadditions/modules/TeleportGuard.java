@@ -133,16 +133,16 @@ public class TeleportGuard {
         HudRenderCallback.EVENT.register(TeleportGuard::onHudRender);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> lastJoinTick = tickCounter);
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (world.isClient() && heldItemMatchesTeleportPattern(MinecraftClient.getInstance(), hand)) {
+            if (world.isClient() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
                 lastActionTick = tickCounter;
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (world.isClient() && heldItemMatchesTeleportPattern(MinecraftClient.getInstance(), hand)) {
+            if (world.isClient() && heldItemMatchesTeleportPattern(Minecraft.getInstance(), hand)) {
                 lastActionTick = tickCounter;
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
         // Some teleports are triggered by a typed command (e.g. a warp) rather than right-clicking a
         // held item — nothing above catches that at all. Fires after the command is actually sent
@@ -156,7 +156,7 @@ public class TeleportGuard {
             if (world.isClient() && entityMatchesTeleportPattern(entity)) {
                 lastActionTick = tickCounter;
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
     }
 
@@ -183,7 +183,7 @@ public class TeleportGuard {
      *  just the risky parts) onto the main thread when needed also protects the plain-int
      *  suppression-state fields below from being written by two threads at once. */
     public static void onServerReposition() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (!mc.isOnThread()) {
             mc.execute(TeleportGuard::onServerReposition);
             return;
@@ -239,12 +239,12 @@ public class TeleportGuard {
                     cfg.teleportGuardSoundFile, SoundEvents.BLOCK_BELL_USE, "Teleport Guard");
             }
             if (cfg.teleportGuardAlert) {
-                mc.inGameHud.setTitleTicks(2, 40, 10);
-                mc.inGameHud.setTitle(Text.literal("⚠ UR BEING MACRO CHECKED ⚠").formatted(Formatting.RED, Formatting.BOLD));
-                mc.inGameHud.setSubtitle(Text.literal("Act natural").formatted(Formatting.YELLOW));
-                mc.player.sendMessage(Text.literal(
+                mc.gui.setTitleTicks(2, 40, 10);
+                mc.gui.setTitle(Component.literal("⚠ UR BEING MACRO CHECKED ⚠").formatted(ChatFormatting.RED, ChatFormatting.BOLD));
+                mc.gui.setSubtitle(Component.literal("Act natural").formatted(ChatFormatting.YELLOW));
+                mc.player.sendMessage(Component.literal(
                     "[SSBU] Your position/camera was just changed by the server — possible staff/macro check.")
-                    .formatted(Formatting.YELLOW), false);
+                    .formatted(ChatFormatting.YELLOW), false);
             }
         }
     }
@@ -253,15 +253,15 @@ public class TeleportGuard {
         if (pauseTicksRemaining <= 0) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.teleportGuardAlert) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null) return;
 
         String msg = String.format("UR BEING MACRO CHECKED — %.1fs", pauseTicksRemaining / 20.0);
-        int w = mc.textRenderer.getWidth(msg);
+        int w = mc.font.getWidth(msg);
         int x = mc.getWindow().getScaledWidth() / 2 - w / 2;
         int y = 20;
         ctx.fill(x - 6, y - 3, x + w + 6, y + 11, 0xA0770000);
-        ctx.drawText(mc.textRenderer, msg, x, y, 0xFFFF5555, true);
+        ctx.drawText(mc.font, msg, x, y, 0xFFFF5555, true);
     }
 
     /** Called from TeleportGuardMixin's onPlayerRespawn hook, the instant the actual respawn packet
@@ -270,22 +270,22 @@ public class TeleportGuard {
         lastRespawnTick = tickCounter;
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         tickCounter++;
 
-        boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
+        boolean loadingScreenNow = mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow) lastLevelLoadTick = tickCounter;
         wasLoadingScreenLastTick = loadingScreenNow;
 
         SBAdditionsConfig padCfg = SBAdditionsConfig.INSTANCE;
-        if (mc.player != null && mc.world != null
+        if (mc.player != null && mc.level != null
                 && (padCfg.teleportGuardSuppressOnPad || padCfg.teleportGuardSuppressOnBedrock)) {
             boolean onPadNow = standingOnPadBlock(mc);
             if (onPadNow && !wasOnPadLastTick) lastPadTick = tickCounter;
             wasOnPadLastTick = onPadNow;
         }
 
-        if (mc.player != null && mc.world != null
+        if (mc.player != null && mc.level != null
                 && (padCfg.teleportGuardWarnOnMiningIsland || padCfg.teleportGuardWarnOnFarmingIsland)) {
             tickAreaWarning(mc, padCfg);
         }
@@ -299,7 +299,7 @@ public class TeleportGuard {
      *  mining or farming island — reportedly the kind of long, repetitive gameplay where a
      *  macro/killaura check is most likely and most likely to matter. Transition-based (only fires
      *  on OFF->ON), not repeated every tick you're simply still standing there. */
-    private static void tickAreaWarning(MinecraftClient mc, SBAdditionsConfig cfg) {
+    private static void tickAreaWarning(Minecraft mc, SBAdditionsConfig cfg) {
         String area = getSidebarText(mc);
         boolean onMining  = cfg.teleportGuardWarnOnMiningIsland  && matchesAnyAreaPattern(area, cfg.teleportGuardMiningIslandPatterns);
         boolean onFarming = cfg.teleportGuardWarnOnFarmingIsland && matchesAnyAreaPattern(area, cfg.teleportGuardFarmingIslandPatterns);
@@ -309,18 +309,18 @@ public class TeleportGuard {
         boolean guardLive = isGuardActiveForIsland(area, cfg);
         if (onMining && !wasOnMiningIsland && !guardLive
                 && tickCounter - lastMiningWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
-            mc.player.sendMessage(Text.literal(
+            mc.player.sendMessage(Component.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a mining island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
-                .formatted(Formatting.GOLD), false);
+                .formatted(ChatFormatting.GOLD), false);
             lastMiningWarnTick = tickCounter;
         }
         if (onFarming && !wasOnFarmingIsland && !guardLive
                 && tickCounter - lastFarmingWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
-            mc.player.sendMessage(Text.literal(
+            mc.player.sendMessage(Component.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a farming island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
-                .formatted(Formatting.GOLD), false);
+                .formatted(ChatFormatting.GOLD), false);
             lastFarmingWarnTick = tickCounter;
         }
         wasOnMiningIsland  = onMining;
@@ -338,9 +338,9 @@ public class TeleportGuard {
     /** Every visible sidebar scoreboard line concatenated (lowercase, no colour codes) — same
      *  technique Tool Swap's area filter already uses for matching the current island/area name
      *  without needing an API call. */
-    private static String getSidebarText(MinecraftClient mc) {
-        if (mc.world == null) return "";
-        var sb = mc.world.getScoreboard();
+    private static String getSidebarText(Minecraft mc) {
+        if (mc.level == null) return "";
+        var sb = mc.level.getScoreboard();
         var obj = sb.getObjectiveForSlot(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
         if (obj == null) return "";
         StringBuilder result = new StringBuilder();
@@ -364,17 +364,17 @@ public class TeleportGuard {
      *  floor/platform for the whole session, and bedrock is common enough elsewhere (world borders,
      *  spawn platforms, obsidian generators) that blanket-matching it isn't something everyone would
      *  want on. */
-    private static boolean standingOnPadBlock(MinecraftClient mc) {
+    private static boolean standingOnPadBlock(Minecraft mc) {
         BlockPos feet = mc.player.getBlockPos();
         return matchesPadPattern(mc, feet) || matchesPadPattern(mc, feet.down());
     }
 
-    private static boolean matchesPadPattern(MinecraftClient mc, BlockPos pos) {
-        Block blk = mc.world.getBlockState(pos).getBlock();
+    private static boolean matchesPadPattern(Minecraft mc, BlockPos pos) {
+        Block blk = mc.level.getBlockState(pos).getBlock();
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (cfg.teleportGuardSuppressOnBedrock && blk == net.minecraft.world.level.block.Blocks.BEDROCK) return true;
         if (!cfg.teleportGuardSuppressOnPad) return false;
-        String blockId   = Registries.BLOCK.getId(blk).toString();
+        String blockId   = BuiltInRegistries.BLOCK.getId(blk).toString();
         String blockName = blk.getName().getString().toLowerCase();
         for (String pattern : cfg.teleportGuardPadBlockPatterns) {
             if (pattern == null || pattern.isBlank()) continue;
@@ -407,9 +407,9 @@ public class TeleportGuard {
      *  reports — not always the main hand — matters because some players keep a teleport item in the
      *  off-hand; checking only getMainHandStack() would silently miss every off-hand click, leaving
      *  lastActionTick stale and the guard false-triggering on a legitimate off-hand AOTE/pearl use. */
-    private static boolean heldItemMatchesTeleportPattern(MinecraftClient mc, net.minecraft.world.InteractionHand hand) {
+    private static boolean heldItemMatchesTeleportPattern(Minecraft mc, net.minecraft.world.InteractionHand hand) {
         var stack = hand == net.minecraft.world.InteractionHand.OFF_HAND
-            ? mc.player.getOffHandStack() : mc.player.getMainHandStack();
+            ? mc.player.getOffhandItem() : mc.player.getMainHandStack();
         if (stack.isEmpty()) return false;
         String name = stack.getName().getString().toLowerCase();
         for (String pattern : SBAdditionsConfig.INSTANCE.teleportGuardActionItemPatterns) {
@@ -473,9 +473,9 @@ public class TeleportGuard {
         }
         savedFeatureStates.clear();
         if (changed) SBAdditionsConfig.save();
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (SBAdditionsConfig.INSTANCE.teleportGuardAlert && mc.player != null) {
-            mc.player.sendMessage(Text.literal("[SSBU] All clear.").formatted(Formatting.GRAY), true);
+            mc.player.sendMessage(Component.literal("[SSBU] All clear.").formatted(ChatFormatting.GRAY), true);
         }
     }
 }

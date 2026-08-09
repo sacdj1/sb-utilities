@@ -10,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * A small triangular marker drawn just below the crosshair whenever whatever's currently under it
- * ({@code mc.targetedEntity}, the same entity vanilla itself would swing at) is a live, attackable
+ * ({@code mc.crosshairPickEntity}, the same entity vanilla itself would swing at) is a live, attackable
  * target — purely informational, same spirit as Block Highlight or Mob Hitbox: it never touches
  * your aim or your attack, it just makes something already true (you're on a valid target) easier
  * to notice at a glance.
@@ -21,14 +21,14 @@ public class AttackableIndicator {
         HudRenderCallback.EVENT.register(AttackableIndicator::render);
     }
 
-    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void render(DrawContext ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.attackableIndicatorEnabled) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
 
-        Entity target = mc.targetedEntity;
+        Entity target = mc.crosshairPickEntity;
         if (!(target instanceof LivingEntity living) || living.isDead() || !target.isAttackable()) return;
 
         int sw = mc.getWindow().getScaledWidth();

@@ -18,43 +18,43 @@ public class MaterialGoalScreen extends Screen {
     private static final int LIST_Y  = 40;
 
     private List<MaterialGoalTracker.Progress> progress = List.of();
-    private TextFieldWidget chainField;
-    private TextFieldWidget tierField;
-    private TextFieldWidget amountField;
+    private EditBox chainField;
+    private EditBox tierField;
+    private EditBox amountField;
 
     public MaterialGoalScreen() {
-        super(Text.literal("Material Goals"));
+        super(Component.literal("Material Goals"));
     }
 
     @Override
     protected void init() {
-        progress = MaterialGoalTracker.computeAll(MinecraftClient.getInstance());
+        progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
         int rowY = LIST_Y;
         for (int i = 0; i < progress.size(); i++) {
             int idx = i;
-            addDrawableChild(ButtonWidget.builder(Text.literal("x"), b -> removeGoal(idx))
+            addDrawableChild(Button.builder(Component.literal("x"), b -> removeGoal(idx))
                 .dimensions(this.width / 2 + 150, rowY, 16, ROW_H - 4)
                 .build());
             rowY += ROW_H;
         }
 
         int formY = rowY + 16;
-        chainField = new TextFieldWidget(textRenderer, this.width / 2 - 150, formY, 100, 20, Text.literal("chain"));
-        chainField.setPlaceholder(Text.literal("chain id"));
-        tierField = new TextFieldWidget(textRenderer, this.width / 2 - 45, formY, 90, 20, Text.literal("tier"));
-        tierField.setPlaceholder(Text.literal("tier id"));
-        amountField = new TextFieldWidget(textRenderer, this.width / 2 + 50, formY, 70, 20, Text.literal("amount"));
-        amountField.setPlaceholder(Text.literal("amount"));
+        chainField = new EditBox(textRenderer, this.width / 2 - 150, formY, 100, 20, Component.literal("chain"));
+        chainField.setPlaceholder(Component.literal("chain id"));
+        tierField = new EditBox(textRenderer, this.width / 2 - 45, formY, 90, 20, Component.literal("tier"));
+        tierField.setPlaceholder(Component.literal("tier id"));
+        amountField = new EditBox(textRenderer, this.width / 2 + 50, formY, 70, 20, Component.literal("amount"));
+        amountField.setPlaceholder(Component.literal("amount"));
         addDrawableChild(chainField);
         addDrawableChild(tierField);
         addDrawableChild(amountField);
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Add Goal"), b -> addGoal())
+        addDrawableChild(Button.builder(Component.literal("Add Goal"), b -> addGoal())
             .dimensions(this.width / 2 + 125, formY, 60, 20)
             .build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
+        addDrawableChild(Button.builder(Component.literal("Done"), b -> close())
             .dimensions(this.width / 2 - 50, formY + 32, 100, 20)
             .build());
     }
@@ -90,7 +90,7 @@ public class MaterialGoalScreen extends Screen {
         // until you close and reopen it. Cheap — just re-reads the accumulator, doesn't rebuild any
         // widgets — and the goal LIST itself (row count/positions, built in init()) only changes
         // through this screen's own buttons anyway, so it doesn't need to follow along.
-        progress = MaterialGoalTracker.computeAll(MinecraftClient.getInstance());
+        progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
         super.render(ctx, mouseX, mouseY, delta);
         ctx.drawCenteredTextWithShadow(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
@@ -98,7 +98,7 @@ public class MaterialGoalScreen extends Screen {
         int rowY = LIST_Y;
         if (progress.isEmpty()) {
             ctx.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
+                Component.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (MaterialGoalTracker.Progress p : progress) {
             int barX = this.width / 2 - 150;

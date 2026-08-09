@@ -40,15 +40,15 @@ import java.util.Map;
  */
 public class OptimalMiningHelper {
 
-    private record FaceInfo(Vec3d center, Vec3d normal, Vec3d tangentA, Vec3d tangentB) {}
+    private record FaceInfo(Vec3 center, Vec3 normal, Vec3 tangentA, Vec3 tangentB) {}
     private record ParsedBlocks(List<String> patterns, Map<String, Integer> priorities) {}
 
     private static KeyMapping toggleKey;
 
     private static BlockPos target      = null;
     private static FaceInfo targetFace  = null;
-    private static Vec3d    targetAimPt = null;
-    private static Vec3d    lastEyeForFace = null;
+    private static Vec3    targetAimPt = null;
+    private static Vec3    lastEyeForFace = null;
 
     // Same reasoning as BlockAimAssist.VISUALIZER_EPSILON — the marker is depth-tested on purpose
     // (hidden behind whatever's actually in front of it) so it needs real separation from the
@@ -58,7 +58,7 @@ public class OptimalMiningHelper {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.optimal-mining-helper",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_1,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -66,20 +66,20 @@ public class OptimalMiningHelper {
         WorldRenderEvents.AFTER_ENTITIES.register(OptimalMiningHelper::onRender);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         while (toggleKey.wasPressed()) {
             cfg.optimalMiningEnabled = !cfg.optimalMiningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Optimal Mining Helper] " + (cfg.optimalMiningEnabled ? "ON" : "OFF")), true);
         }
 
         if (!cfg.optimalMiningEnabled) { clear(); return; }
-        if (mc.player == null || mc.world == null || mc.currentScreen != null) { clear(); return; }
+        if (mc.player == null || mc.level == null || mc.screen != null) { clear(); return; }
 
-        Vec3d eyePos = mc.player.getEyePos();
+        Vec3 eyePos = mc.player.getEyePosition();
 
         // Drop the current pick the moment it stops actually qualifying (mined, out of range, no
         // longer visible) rather than waiting for it to happen to get picked again below — keeps a
@@ -118,10 +118,10 @@ public class OptimalMiningHelper {
         lastEyeForFace = null;
     }
 
-    private static boolean isStillValid(MinecraftClient mc, BlockPos pos, Vec3d eyePos, SBAdditionsConfig cfg) {
+    private static boolean isStillValid(Minecraft mc, BlockPos pos, Vec3 eyePos, SBAdditionsConfig cfg) {
         ParsedBlocks parsed = parseBlocks(cfg);
-        if (!isTargetBlock(mc.world.getBlockState(pos).getBlock(), cfg, parsed.patterns())) return false;
-        if (eyePos.distanceTo(Vec3d.ofCenter(pos)) > cfg.optimalMiningRange) return false;
+        if (!isTargetBlock(mc.level.getBlockState(pos).getBlock(), cfg, parsed.patterns())) return false;
+        if (eyePos.distanceTo(Vec3.ofCenter(pos)) > cfg.optimalMiningRange) return false;
         return true;
     }
 
@@ -132,9 +132,9 @@ public class OptimalMiningHelper {
         if (!cfg.optimalMiningEnabled) return;
         if (targetFace == null || targetAimPt == null) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
-        Vec3d cam = ctx.gameRenderer().getCamera().getCameraPos();
+        Minecraft mc = Minecraft.getInstance();
+        MultiBufferSource.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        Vec3 cam = ctx.gameRenderer().getCamera().getCameraPos();
 
         PoseStack matrices = new PoseStack();
         PoseStack.Pose entry = matrices.peek();
@@ -142,9 +142,9 @@ public class OptimalMiningHelper {
         VertexConsumer buf = consumers.getBuffer(layer);
 
         double m = cfg.optimalMiningMarkerSize;
-        Vec3d c = targetAimPt.add(targetFace.normal.multiply(MARKER_EPS));
-        Vec3d a = targetFace.tangentA.multiply(m);
-        Vec3d b = targetFace.tangentB.multiply(m);
+        Vec3 c = targetAimPt.add(targetFace.normal.multiply(MARKER_EPS));
+        Vec3 a = targetFace.tangentA.multiply(m);
+        Vec3 b = targetFace.tangentB.multiply(m);
 
         float[] c1 = rel(c.add(a).add(b),           cam);
         float[] c2 = rel(c.add(a).subtract(b),      cam);
@@ -161,7 +161,7 @@ public class OptimalMiningHelper {
         consumers.draw(layer);
     }
 
-    private static float[] rel(Vec3d v, Vec3d cam) {
+    private static float[] rel(Vec3 v, Vec3 cam) {
         return new float[]{(float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z)};
     }
 
@@ -188,7 +188,7 @@ public class OptimalMiningHelper {
     }
 
     private static boolean isTargetBlock(Block block, SBAdditionsConfig cfg, List<String> customPatterns) {
-        if (block instanceof FluidBlock || block instanceof AirBlock) return false;
+        if (block instanceof LiquidBlock || block instanceof AirBlock) return false;
         if (cfg.optimalMiningTargetAll) return true;
         if (cfg.optimalMiningTargetDiamond      && (block == Blocks.DIAMOND_ORE      || block == Blocks.DEEPSLATE_DIAMOND_ORE))  return true;
         if (cfg.optimalMiningTargetEmerald      && (block == Blocks.EMERALD_ORE      || block == Blocks.DEEPSLATE_EMERALD_ORE))  return true;
@@ -224,11 +224,11 @@ public class OptimalMiningHelper {
         return 0;
     }
 
-    private static BlockPos findBest(MinecraftClient mc, Vec3d eyePos, SBAdditionsConfig cfg) {
-        float yaw = mc.player.getYaw(), pitch = mc.player.getPitch();
+    private static BlockPos findBest(Minecraft mc, Vec3 eyePos, SBAdditionsConfig cfg) {
+        float yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
         int r = (int) Math.ceil(cfg.optimalMiningRange);
         BlockPos playerBlock = mc.player.getBlockPos();
-        Vec3d lookDir = lookVector(yaw, pitch);
+        Vec3 lookDir = lookVector(yaw, pitch);
         double range = cfg.optimalMiningRange;
         double angleScale = range * (30.0 / Math.max(1.0, cfg.optimalMiningFov));
 
@@ -243,26 +243,26 @@ public class OptimalMiningHelper {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
                     BlockPos pos = playerBlock.add(dx, dy, dz);
-                    var state = mc.world.getBlockState(pos);
+                    var state = mc.level.getBlockState(pos);
                     if (!isTargetBlock(state.getBlock(), cfg, patterns)) continue;
-                    if (state.getHardness(mc.world, pos) < 0) continue;
+                    if (state.getHardness(mc.level, pos) < 0) continue;
 
-                    Vec3d center = Vec3d.ofCenter(pos);
+                    Vec3 center = Vec3.ofCenter(pos);
                     double dist = eyePos.distanceTo(center);
                     if (dist > range) continue;
 
-                    Vec3d dir = center.subtract(eyePos).normalize();
+                    Vec3 dir = center.subtract(eyePos).normalize();
                     double dot = lookDir.dotProduct(dir);
                     double angleDeg = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot))));
                     if (angleDeg > cfg.optimalMiningFov) continue;
 
                     FaceInfo face = computeBestVisibleFace(mc, eyePos, pos);
                     if (face == null) continue;
-                    Vec3d aimPoint = findVisiblePoint(mc, eyePos, face, pos);
+                    Vec3 aimPoint = findVisiblePoint(mc, eyePos, face, pos);
                     if (aimPoint == null) continue;
 
-                    var cr = mc.world.raycast(new RaycastContext(eyePos, faceAimPoint(face),
-                        RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+                    var cr = mc.level.raycast(new ClipContext(eyePos, faceAimPoint(face),
+                        ClipContext.ShapeType.OUTLINE, ClipContext.FluidHandling.NONE, mc.player));
                     if (cr.getType() == HitResult.Type.BLOCK && !cr.getBlockPos().equals(pos)) continue;
 
                     double anglePenalty = (1.0 - dot) * angleScale;
@@ -276,12 +276,12 @@ public class OptimalMiningHelper {
         return best;
     }
 
-    private static Vec3d findVisiblePoint(MinecraftClient mc, Vec3d eye, FaceInfo face, BlockPos targetPos) {
-        Vec3d n = face.normal;
-        Vec3d ta = face.tangentA, tb = face.tangentB;
-        Vec3d c = face.center.add(n.multiply(-0.01));
+    private static Vec3 findVisiblePoint(Minecraft mc, Vec3 eye, FaceInfo face, BlockPos targetPos) {
+        Vec3 n = face.normal;
+        Vec3 ta = face.tangentA, tb = face.tangentB;
+        Vec3 c = face.center.add(n.multiply(-0.01));
         double me = 0.35, mc_ = 0.28;
-        Vec3d[] candidates = {
+        Vec3[] candidates = {
             c,
             c.add(ta.multiply(me)), c.subtract(ta.multiply(me)),
             c.add(tb.multiply(me)), c.subtract(tb.multiply(me)),
@@ -289,9 +289,9 @@ public class OptimalMiningHelper {
             c.subtract(ta.multiply(mc_)).add(tb.multiply(mc_)), c.subtract(ta.multiply(mc_)).subtract(tb.multiply(mc_)),
         };
         net.minecraft.core.Direction expectedSide = normalToDirection(n);
-        for (Vec3d pt : candidates) {
-            var hit = mc.world.raycast(new RaycastContext(eye, pt,
-                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+        for (Vec3 pt : candidates) {
+            var hit = mc.level.raycast(new ClipContext(eye, pt,
+                ClipContext.ShapeType.OUTLINE, ClipContext.FluidHandling.NONE, mc.player));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             if (!hit.getBlockPos().equals(targetPos)) continue;
             if (expectedSide != null && ((net.minecraft.world.phys.BlockHitResult) hit).getSide() != expectedSide) continue;
@@ -300,11 +300,11 @@ public class OptimalMiningHelper {
         return null;
     }
 
-    private static Vec3d faceAimPoint(FaceInfo face) {
+    private static Vec3 faceAimPoint(FaceInfo face) {
         return face.center.add(face.normal.multiply(-0.01));
     }
 
-    private static net.minecraft.core.Direction normalToDirection(Vec3d n) {
+    private static net.minecraft.core.Direction normalToDirection(Vec3 n) {
         if (n.x > 0.5)  return net.minecraft.core.Direction.EAST;
         if (n.x < -0.5) return net.minecraft.core.Direction.WEST;
         if (n.y > 0.5)  return net.minecraft.core.Direction.UP;
@@ -314,12 +314,12 @@ public class OptimalMiningHelper {
         return null;
     }
 
-    private static FaceInfo computeBestVisibleFace(MinecraftClient mc, Vec3d eye, BlockPos pos) {
+    private static FaceInfo computeBestVisibleFace(Minecraft mc, Vec3 eye, BlockPos pos) {
         double cx = pos.getX() + 0.5, cy = pos.getY() + 0.5, cz = pos.getZ() + 0.5;
         double bx0 = pos.getX(), bx1 = bx0 + 1;
         double by0 = pos.getY(), by1 = by0 + 1;
         double bz0 = pos.getZ(), bz1 = bz0 + 1;
-        Vec3d eyeDir = eye.subtract(cx, cy, cz).normalize();
+        Vec3 eyeDir = eye.subtract(cx, cy, cz).normalize();
 
         FaceInfo bestVisible = null;
         double bestVisDot = -2;
@@ -332,7 +332,7 @@ public class OptimalMiningHelper {
                 if (dot <= 0) continue;
 
                 int ax = axis == 0 ? side : 0, ay = axis == 1 ? side : 0, az = axis == 2 ? side : 0;
-                if (mc.world.getBlockState(pos.add(ax, ay, az)).isSolidBlock(mc.world, pos.add(ax, ay, az))) continue;
+                if (mc.level.getBlockState(pos.add(ax, ay, az)).isSolidBlock(mc.level, pos.add(ax, ay, az))) continue;
 
                 FaceInfo face = makeFaceInfo(axis, side, cx, cy, cz, bx0, bx1, by0, by1, bz0, bz1);
                 if (dot > bestFbDot) { bestFbDot = dot; bestFallback = face; }
@@ -345,16 +345,16 @@ public class OptimalMiningHelper {
     private static FaceInfo makeFaceInfo(int axis, int side,
             double cx, double cy, double cz, double bx0, double bx1, double by0, double by1, double bz0, double bz1) {
         return switch (axis) {
-            case 0 -> new FaceInfo(new Vec3d(side > 0 ? bx1 : bx0, cy, cz), new Vec3d(side, 0, 0), new Vec3d(0, 1, 0), new Vec3d(0, 0, 1));
-            case 2 -> new FaceInfo(new Vec3d(cx, cy, side > 0 ? bz1 : bz0), new Vec3d(0, 0, side), new Vec3d(1, 0, 0), new Vec3d(0, 1, 0));
-            default -> new FaceInfo(new Vec3d(cx, side > 0 ? by1 : by0, cz), new Vec3d(0, side, 0), new Vec3d(1, 0, 0), new Vec3d(0, 0, 1));
+            case 0 -> new FaceInfo(new Vec3(side > 0 ? bx1 : bx0, cy, cz), new Vec3(side, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+            case 2 -> new FaceInfo(new Vec3(cx, cy, side > 0 ? bz1 : bz0), new Vec3(0, 0, side), new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+            default -> new FaceInfo(new Vec3(cx, side > 0 ? by1 : by0, cz), new Vec3(0, side, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1));
         };
     }
 
-    private static Vec3d lookVector(float yaw, float pitch) {
+    private static Vec3 lookVector(float yaw, float pitch) {
         float yr = (float) Math.toRadians(yaw);
         float pr = (float) Math.toRadians(pitch);
-        float cosP = MathHelper.cos(-pr);
-        return new Vec3d(-MathHelper.sin(yr) * cosP, -MathHelper.sin(pr), MathHelper.cos(yr) * cosP);
+        float cosP = Mth.cos(-pr);
+        return new Vec3(-Mth.sin(yr) * cosP, -Mth.sin(pr), Mth.cos(yr) * cosP);
     }
 }

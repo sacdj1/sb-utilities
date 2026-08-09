@@ -33,7 +33,7 @@ import java.util.UUID;
  * Warns (sound + optional chat message) whenever a mob is actually angry/targeting the player —
  * not just any hostile-type mob standing nearby (Minecraft's real AI target isn't synced to the
  * client at all, so "close enough" would be a much noisier proxy). Two real signals instead:
- * {@link Angerable} mobs (Wolf, Bee, Zombified Piglin, Polar Bear, ...) expose a genuinely synced
+ * {@link NeutralMob} mobs (Wolf, Bee, Zombified Piglin, Polar Bear, ...) expose a genuinely synced
  * anger state, used directly; everything else in the hostile/angerable candidate pool (zombies,
  * skeletons, spiders, ...) has no such synced flag, so a sustained facing-toward-the-player check
  * approximates "actively engaging" instead. Generalizes {@link CreeperWarning}'s proximity model,
@@ -50,7 +50,7 @@ public class AngryMobWarning {
     public static void init() {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.angry-mob-warning",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_5,
             new KeyMapping.Category(Identifier.of("sb-additions", "category"))
         ));
@@ -58,28 +58,28 @@ public class AngryMobWarning {
         HudRenderCallback.EVENT.register(AngryMobWarning::onHudRender);
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         while (toggleKey.wasPressed()) {
             cfg.angryMobWarningEnabled = !cfg.angryMobWarningEnabled;
             SBAdditionsConfig.save();
             if (mc.player != null)
-                mc.player.sendMessage(Text.literal(
+                mc.player.sendMessage(Component.literal(
                     "[Angry Mob Warning] " + (cfg.angryMobWarningEnabled ? "ON" : "OFF")), true);
         }
         if (!cfg.angryMobWarningEnabled) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
-        if (mc.player == null || mc.world == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
+        if (mc.player == null || mc.level == null) { warned.clear(); facingStreak.clear(); nearby = List.of(); return; }
 
         double rangeSq = cfg.angryMobWarningRange * cfg.angryMobWarningRange;
         List<Entity> found = new ArrayList<>();
         Set<UUID> stillTargeting = new HashSet<>();
         Set<UUID> stillTracked = new HashSet<>();
 
-        for (Entity entity : mc.world.getEntities()) {
-            // Broader than just Java's HostileEntity class — also catches neutral-turned-angry
-            // mobs (wolves, bees, zombified piglins, polar bears) via Angerable.
-            if (!(entity instanceof MobEntity mob)) continue;
-            if (!(entity instanceof HostileEntity) && !(entity instanceof Angerable)) continue;
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            // Broader than just Java's Monster class — also catches neutral-turned-angry
+            // mobs (wolves, bees, zombified piglins, polar bears) via NeutralMob.
+            if (!(entity instanceof Mob mob)) continue;
+            if (!(entity instanceof Monster) && !(entity instanceof NeutralMob)) continue;
             if (entity.squaredDistanceTo(mc.player) > rangeSq) continue;
             // Custom SkyBlock mobs are sometimes an invisible base entity with the real visual
             // appearance handled separately — warning about something that isn't visibly there at
@@ -88,7 +88,7 @@ public class AngryMobWarning {
 
             UUID id = entity.getUuid();
             boolean targeting;
-            if (entity instanceof Angerable angerable) {
+            if (entity instanceof NeutralMob angerable) {
                 // Real, synced anger state — no approximation needed for these.
                 targeting = angerable.getAngerEndTime() > 0;
             } else {
@@ -111,8 +111,8 @@ public class AngryMobWarning {
                     cfg.angryMobWarningDirectionalSound, entity.getX(), entity.getY(), entity.getZ());
             }
             if (cfg.angryMobWarningAlert) {
-                mc.player.sendMessage(Text.literal(
-                    "[SSBU] ⚠ Mob targeting you!").formatted(Formatting.RED, Formatting.BOLD), false);
+                mc.player.sendMessage(Component.literal(
+                    "[SSBU] ⚠ Mob targeting you!").formatted(ChatFormatting.RED, ChatFormatting.BOLD), false);
             }
         }
 
@@ -121,22 +121,22 @@ public class AngryMobWarning {
         nearby = found;
     }
 
-    private static boolean isFacingPlayer(Entity entity, PlayerEntity player, double thresholdDeg) {
+    private static boolean isFacingPlayer(Entity entity, Player player, double thresholdDeg) {
         double dx = player.getX() - entity.getX();
         double dz = player.getZ() - entity.getZ();
         double angleToPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-        double relative = MathHelper.wrapDegrees(angleToPlayer - entity.getYaw());
+        double relative = Mth.wrapDegrees(angleToPlayer - entity.getYaw());
         return Math.abs(relative) <= thresholdDeg;
     }
 
-    private static void onHudRender(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void onHudRender(DrawContext ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.angryMobWarningEnabled || !cfg.angryMobWarningArrowEnabled) return;
         List<Entity> snapshot = nearby;
         if (snapshot.isEmpty()) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
 
         int radius = cfg.angryMobWarningArrowRadius;
         double rangeSq = cfg.angryMobWarningRange * cfg.angryMobWarningRange;

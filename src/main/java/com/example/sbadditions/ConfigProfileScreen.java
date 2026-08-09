@@ -18,11 +18,11 @@ public class ConfigProfileScreen extends Screen {
     private static final int LIST_Y = 40;
 
     private List<String> profiles = List.of();
-    private TextFieldWidget nameField;
+    private EditBox nameField;
     private String status = "";
 
     public ConfigProfileScreen() {
-        super(Text.literal("Config Profiles"));
+        super(Component.literal("Config Profiles"));
     }
 
     @Override
@@ -35,22 +35,22 @@ public class ConfigProfileScreen extends Screen {
         for (String name : profiles) {
             boolean isActive = name.equalsIgnoreCase(active);
 
-            ButtonWidget switchBtn = addDrawableChild(
-                ButtonWidget.builder(Text.literal(isActive ? "Active" : "Switch"), b -> switchTo(name))
+            Button switchBtn = addDrawableChild(
+                Button.builder(Component.literal(isActive ? "Active" : "Switch"), b -> switchTo(name))
                     .dimensions(leftX + 150, rowY, 60, ROW_H - 4)
                     .build());
             switchBtn.active = !isActive;
 
-            addDrawableChild(ButtonWidget.builder(Text.literal("Copy"), b -> copy(name))
+            addDrawableChild(Button.builder(Component.literal("Copy"), b -> copy(name))
                 .dimensions(leftX + 214, rowY, 50, ROW_H - 4)
                 .build());
 
-            addDrawableChild(ButtonWidget.builder(Text.literal("Rename"), b -> rename(name))
+            addDrawableChild(Button.builder(Component.literal("Rename"), b -> rename(name))
                 .dimensions(leftX + 268, rowY, 60, ROW_H - 4)
                 .build());
 
-            ButtonWidget deleteBtn = addDrawableChild(
-                ButtonWidget.builder(Text.literal("x"), b -> delete(name))
+            Button deleteBtn = addDrawableChild(
+                Button.builder(Component.literal("x"), b -> delete(name))
                     .dimensions(leftX + 332, rowY, 18, ROW_H - 4)
                     .build());
             deleteBtn.active = !isActive;
@@ -60,20 +60,20 @@ public class ConfigProfileScreen extends Screen {
         if (profiles.isEmpty()) rowY += ROW_H;
 
         int formY = rowY + 16;
-        nameField = new TextFieldWidget(textRenderer, leftX, formY, 200, 20, Text.literal("name"));
-        nameField.setPlaceholder(Text.literal("new / copy / rename target name"));
+        nameField = new EditBox(textRenderer, leftX, formY, 200, 20, Component.literal("name"));
+        nameField.setPlaceholder(Component.literal("new / copy / rename target name"));
         nameField.setMaxLength(48);
         addDrawableChild(nameField);
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("New From Current"), b -> createNew())
+        addDrawableChild(Button.builder(Component.literal("New From Current"), b -> createNew())
             .dimensions(leftX + 210, formY, 140, 20)
             .build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("New Default"), b -> createDefault())
+        addDrawableChild(Button.builder(Component.literal("New Default"), b -> createDefault())
             .dimensions(leftX + 210, formY + 24, 140, 20)
             .build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
+        addDrawableChild(Button.builder(Component.literal("Done"), b -> close())
             .dimensions(this.width / 2 - 50, formY + 56, 100, 20)
             .build());
     }
@@ -141,7 +141,7 @@ public class ConfigProfileScreen extends Screen {
         String active = SBAdditionsConfig.INSTANCE.activeProfileName;
         if (profiles.isEmpty()) {
             ctx.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("No profiles yet — type a name below and click New From Current."),
+                Component.literal("No profiles yet — type a name below and click New From Current."),
                 this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (String name : profiles) {
@@ -152,7 +152,7 @@ public class ConfigProfileScreen extends Screen {
         }
 
         if (!status.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(status).formatted(Formatting.GRAY),
+            ctx.drawCenteredTextWithShadow(textRenderer, Component.literal(status).formatted(ChatFormatting.GRAY),
                 this.width / 2, this.height - 20, 0xFFAAAAAA);
         }
     }

@@ -41,14 +41,14 @@ public class KillTracker {
 
     public static void init() {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (!(world instanceof net.minecraft.client.multiplayer.ClientLevel clientWorld)) return ActionResult.PASS;
+            if (!(world instanceof net.minecraft.client.multiplayer.ClientLevel clientWorld)) return InteractionResult.PASS;
             if (matchingKey(entity, clientWorld) != null) recentlyAttacked.put(entity.getUuid(), tickCounter);
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             tickCounter++;
-            if (mc.world == null || recentlyAttacked.isEmpty()) return;
+            if (mc.level == null || recentlyAttacked.isEmpty()) return;
 
             var it = recentlyAttacked.entrySet().iterator();
             while (it.hasNext()) {
@@ -56,13 +56,13 @@ public class KillTracker {
                 if (tickCounter - e.getValue() > KILL_WINDOW_TICKS) { it.remove(); continue; }
 
                 Entity entity = null;
-                for (Entity candidate : mc.world.getEntities()) {
+                for (Entity candidate : mc.level.entitiesForRendering()) {
                     if (candidate.getUuid().equals(e.getKey())) { entity = candidate; break; }
                 }
                 if (entity == null) continue; // not found this tick (chunk edge, etc.) — still within window, keep waiting
                 if (!(entity instanceof LivingEntity living)) { it.remove(); continue; }
                 if (living.isDead() || living.getHealth() <= 0f) {
-                    String key = matchingKey(entity, mc.world);
+                    String key = matchingKey(entity, mc.level);
                     if (key != null) recordKill(key);
                     it.remove();
                 }
@@ -86,13 +86,13 @@ public class KillTracker {
 
         String typeName    = stripCodes(entity.getType().getName().getString()).toLowerCase();
         String displayName = stripCodes(entity.getDisplayName().getString()).toLowerCase();
-        Text customText    = entity.getCustomName();
+        Component customText    = entity.getCustomName();
         String customName  = customText != null ? stripCodes(customText.getString()).toLowerCase() : "";
 
         String nearbyName = "";
         for (Entity ne : world.getEntities()) {
             if (ne == entity) continue;
-            Text n = ne.getCustomName();
+            Component n = ne.getCustomName();
             if (n == null || n.getString().isBlank()) continue;
             if (ne.squaredDistanceTo(entity) > NEARBY_NAME_RANGE_SQ) continue;
             nearbyName = stripCodes(n.getString()).toLowerCase();
