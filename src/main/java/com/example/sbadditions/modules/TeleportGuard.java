@@ -119,6 +119,14 @@ public class TeleportGuard {
     // wasOnPadLastTick above.
     private static boolean wasOnMiningIsland  = false;
     private static boolean wasOnFarmingIsland = false;
+    // The sidebar scoreboard text this transition is detected from isn't perfectly stable tick to
+    // tick (coins/timers/other lines reflowing can transiently drop the area line for a tick), which
+    // could otherwise flicker the OFF->ON transition and re-send the nag repeatedly in a short burst.
+    // A cooldown on top of the transition check absorbs that without needing to fix the flicker
+    // itself — you still get warned promptly on a genuine arrival, just not more than once a minute.
+    private static int lastMiningWarnTick  = -100000;
+    private static int lastFarmingWarnTick = -100000;
+    private static final int AREA_WARNING_COOLDOWN_TICKS = 1200; // 60s
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(TeleportGuard::onTick);
@@ -299,17 +307,21 @@ public class TeleportGuard {
         // Covers both "globally off" and "on, but restricted away from this island" — either way
         // protection genuinely isn't active right now, which is what the nag is actually about.
         boolean guardLive = isGuardActiveForIsland(area, cfg);
-        if (onMining && !wasOnMiningIsland && !guardLive) {
+        if (onMining && !wasOnMiningIsland && !guardLive
+                && tickCounter - lastMiningWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
             mc.player.sendMessage(Text.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a mining island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
                 .formatted(Formatting.GOLD), false);
+            lastMiningWarnTick = tickCounter;
         }
-        if (onFarming && !wasOnFarmingIsland && !guardLive) {
+        if (onFarming && !wasOnFarmingIsland && !guardLive
+                && tickCounter - lastFarmingWarnTick >= AREA_WARNING_COOLDOWN_TICKS) {
             mc.player.sendMessage(Text.literal(
                 "[SSBU] Teleport Guard is OFF — you're on a farming island and won't be warned about camera/position checks. "
                 + "Enable it in ModMenu (Teleport/Camera Test Guard) if you want protection.")
                 .formatted(Formatting.GOLD), false);
+            lastFarmingWarnTick = tickCounter;
         }
         wasOnMiningIsland  = onMining;
         wasOnFarmingIsland = onFarming;

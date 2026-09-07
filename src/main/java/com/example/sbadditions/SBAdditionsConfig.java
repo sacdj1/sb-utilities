@@ -19,6 +19,35 @@ public class SBAdditionsConfig {
     // any feature's behavior on its own.
     public String activeProfileName = "Default";
 
+    // How long StatusToast's brief on-screen banner stays up (Mob Hitbox's "N entities matched"
+    // warning, Deploy Helper's redeploy alert, Menu Throttle Detection, Mining Stall Detection, ...
+    // every feature that uses StatusToast.show shares this one duration).
+    public double statusToastSeconds = 3.0;
+
+    // Lets the mouse wheel scroll a hovered item's tooltip when it has more lines than fit on
+    // screen at once, instead of the tooltip just getting cut off / running off-screen. Off by
+    // default since it changes what scrolling does while hovering an item.
+    public boolean scrollableTooltipsEnabled = false;
+    // Default mode slides the whole tooltip block up so lines that ran off the bottom of the
+    // screen come into view — nothing is ever hidden, you're just panning. Turning this on
+    // switches to the old mode instead: scrolling drops lines off the top one at a time.
+    public boolean scrollableTooltipsRemoveLines = false;
+
+    // Gates /ssbu debug's subcommands — off by default so they don't clutter tab-complete/usage for
+    // normal play. Toggle with /ssbu devmode.
+    public boolean devModeEnabled = false;
+
+    // Attackable Indicator — small triangle drawn just below the crosshair whenever whatever's
+    // under it right now is a live, attackable entity (same one vanilla itself would swing at).
+    // Purely visual, never touches your aim or attack.
+    public boolean attackableIndicatorEnabled  = true;
+    public int     attackableIndicatorSize     = 6;
+    public int     attackableIndicatorOffsetY  = 12;
+    public int     attackableIndicatorColorR   = 255;
+    public int     attackableIndicatorColorG   = 60;
+    public int     attackableIndicatorColorB   = 60;
+    public int     attackableIndicatorAlpha    = 255;
+
     // SkyBlock's combat is a custom RPG system, but the client still runs vanilla's own attack-
     // strength timing locally and plays entity.player.attack.weak whenever IT thinks your swing
     // wasn't fully charged — nothing to do with SkyBlock's real damage. Fast-clicking makes it
@@ -44,7 +73,7 @@ public class SBAdditionsConfig {
     public boolean hudClockEnabled    = false;
     public boolean hudClock12Hour     = false;
     public boolean hudFpsEnabled   = false;
-    // Draggable HUD elements (Auto Deploy, Material Goals, TPS/Clock/FPS) only respond to mouse
+    // Draggable HUD elements (Deploy Helper, Material Goals, TPS/Clock/FPS) only respond to mouse
     // drags while this is on — off by default so a normal left-click during gameplay can never
     // accidentally start dragging a HUD. Toggle with the keybind or the ModMenu entry.
     public boolean hudEditMode     = false;
@@ -216,7 +245,7 @@ public class SBAdditionsConfig {
     // a permanent blind spot against a real check.
     public boolean teleportGuardSuppressOnBedrock    = false;
     public List<String> teleportGuardForceDisableKeys = new ArrayList<>(Arrays.asList(
-        "toolswap.enabled", "toolswap.weapon_enabled", "autodeploy.enabled"
+        "toolswap.enabled", "toolswap.weapon_enabled"
     ));
     // Nags once per arrival (same idea as the join-nag, but scoped to specific island types instead
     // of "just connected to Hypixel at all") if Teleport Guard isn't live — easy to forget it's
@@ -371,6 +400,16 @@ public class SBAdditionsConfig {
     ));
     // Material Goals — active goals: "chainId tierId targetAmount"
     public List<String> materialGoals = new ArrayList<>();
+    // Stat Goals — a separate, lighter-weight goal category for progress that isn't a material
+    // chain at all (kill counts, and whatever else gets added later): just a raw counter against a
+    // target, no tier/chain/sack concept. Lines: "statKey targetAmount", e.g. "kill_zombie 500".
+    // See StatGoalTracker.java/statCounters below.
+    public List<String> statGoals = new ArrayList<>();
+    // Current value of each tracked stat, by key (e.g. "kill_zombie" -> 187). Monotonic by
+    // convention — trackers that feed this (KillTracker, ...) only ever raise a key's value, same
+    // "progress never silently drops" principle Material Goals already follows, so a stray
+    // reconnect/replay can't reset a goal's progress back down.
+    public Map<String, Double> statCounters = new LinkedHashMap<>();
     // Material Goals — last-scanned Sack contents, in base(tier0) units per "chainId@tierId" (see
     // modules/MaterialChains#sackKey). Populated by opening the relevant Sack GUI (sacks aren't
     // otherwise readable by the client); persists across restarts so goal progress stays accurate
@@ -440,53 +479,9 @@ public class SBAdditionsConfig {
         "experience_bottle"
     ));
 
-    // Auto Deploy — re-use an item just before its active duration runs out (e.g. Mithril
-    // Lantern, Healing Wand), keeping the effect continuously up without gaps.
-    public boolean autoDeployEnabled = false;
-    // One rule per line: "itemPattern durationSeconds [bufferSeconds] [place]"
-    public List<String> autoDeployRules = new ArrayList<>();
-    public boolean autoDeployHudEnabled = true;
-    public int     autoDeployHudX       = 5;
-    public int     autoDeployHudY       = 90;
-    // Optional: scan the world for actually-placed deployables instead of only inferring
-    // state from your hotbar. Minecraft doesn't expose true placer/owner attribution to the
-    // client, so "yours" is approximated as the matching entity closest to where you last
-    // placed one — not a certainty. "Strongest in range" is similarly approximated as
-    // closest-to-you, since there's no confirmed way to read a remaining-duration value off
-    // an arbitrary placed entity (yours or someone else's).
-    public boolean autoDeployWorldDetection = false;
-    public double  autoDeployWorldRange     = 16.0;
-    // Toggling Auto Deploy off then back on later doesn't stop tickCounter from advancing in the
-    // meantime — without this, a rule's tracked elapsed time keeps growing while disabled, so
-    // re-enabling after a while could immediately fire (elapsed already past due) instead of
-    // starting a fresh full window. ON resets every rule's timer to 0 elapsed on ANY on/off
-    // transition (from the keybind, ModMenu, or /ssba cfg — all are caught the same way).
-    public boolean autoDeployResetTimerOnToggle = true;
-    // Deployables don't persist across islands, so a timer tracked on the island you just left is
-    // stale the moment you arrive somewhere new. Server swap (each island is a genuinely separate
-    // backend server) is detected via Minecraft's own level-loading screen closing — precise, not a
-    // heuristic — still off by default just because it's a stronger behavior change than the plain
-    // on/off reset above.
-    public boolean autoDeployResetTimerOnIslandChange = false;
-    // Same server-swap detection as above, but instead of (or alongside) just resetting the wait
-    // timer, immediately attempts a real redeploy right away — for deployables you want back down
-    // the moment you land, not after waiting out the usual duration/buffer window.
-    public boolean autoDeployFireOnIslandChange = false;
-    // How long after the level-loading screen closes before actually resetting/firing — chunks,
-    // entities, and hotbar state aren't necessarily settled yet the instant it closes.
-    public int autoDeployServerSwapDelayTicks = 20; // ~1s
-    // A redeploy switches to the deployable's hotbar slot, then actually uses/places it, then
-    // switches back to whatever was selected before — doing all three in the same tick reads as an
-    // obvious instant automated swap. These two delays spread it across a few ticks instead: how
-    // long to just be holding the deployable before actually using it, and how long to keep
-    // holding it afterward before switching back. Defaults on (not 0) since instant swapping is the
-    // more suspicious behavior, not the safer default.
-    public int autoDeploySwapDelayTicks     = 6; // ~0.3s between switching to the item and using it
-    public int autoDeploySwapBackDelayTicks = 6; // ~0.3s between using it and switching back
-
-    // Deploy Helper — NOT automation: tracks the same "how long until item X's effect runs out"
-    // timer Auto Deploy uses, but never touches your hotbar or uses/places anything. Just a sound +
-    // countdown HUD reminding you it's time to redeploy it yourself — see DeployHelper.java.
+    // Deploy Helper — tracks "how long until item X's effect runs out" (e.g. Mithril Lantern,
+    // Healing Wand) and reminds you (sound + countdown HUD) to redeploy it yourself. Never touches
+    // your hotbar or uses/places anything on its own — see DeployHelper.java.
     public boolean deployHelperEnabled = false;
     // One rule per line: "itemPattern durationSeconds [bufferSeconds]"
     public List<String> deployHelperRules = new ArrayList<>();
@@ -556,6 +551,40 @@ public class SBAdditionsConfig {
     public int     angryMobWarningFacingTicks         = 10;
     public boolean angryMobWarningExcludeInvisible    = true;
 
+    // Optimal Mining Helper — the target-picking half of SSBUX's Aim Assist (same priority-weighted
+    // scan + visible-face geometry), with none of the camera-moving/mining-gating half: it never
+    // touches your view or your mining, it only draws a small marker on whichever matched block
+    // within range is the best one to mine next. Purely advisory, same spirit as Block Highlight.
+    public boolean optimalMiningEnabled = false;
+    public double  optimalMiningRange   = 4.5;
+    public double  optimalMiningFov     = 30.0;
+    public double  optimalMiningMarkerSize = 0.35;
+    public float   optimalMiningLineWidth  = 1.5f;
+    public int     optimalMiningColorR = 0, optimalMiningColorG = 220, optimalMiningColorB = 255;
+    public int     optimalMiningAlpha  = 255;
+    // "pattern [priority]" per line, same syntax as SSBUX's Aim Blocks — a trailing integer makes
+    // that pattern preferred over plain (priority 0) matches and lower-priority ones.
+    public List<String> optimalMiningBlocks = new ArrayList<>();
+    public boolean optimalMiningTargetAll           = false;
+    public boolean optimalMiningTargetDiamond       = false;
+    public boolean optimalMiningTargetEmerald       = false;
+    public boolean optimalMiningTargetGold          = false;
+    public boolean optimalMiningTargetIron          = false;
+    public boolean optimalMiningTargetCoal          = false;
+    public boolean optimalMiningTargetLapis         = false;
+    public boolean optimalMiningTargetRedstone      = false;
+    public boolean optimalMiningTargetAncientDebris = false;
+    public boolean optimalMiningTargetObsidian      = false;
+    public int optimalMiningPriorityDiamond       = 0;
+    public int optimalMiningPriorityEmerald       = 0;
+    public int optimalMiningPriorityGold          = 0;
+    public int optimalMiningPriorityIron          = 0;
+    public int optimalMiningPriorityCoal          = 0;
+    public int optimalMiningPriorityLapis         = 0;
+    public int optimalMiningPriorityRedstone      = 0;
+    public int optimalMiningPriorityAncientDebris = 0;
+    public int optimalMiningPriorityObsidian      = 0;
+
     // Block Highlight — deliberately NOT called "ESP": depth-tested (hidden behind walls/terrain
     // like any normal in-world object, never drawn through solid blocks) and only ever fills in a
     // translucent colored overlay on each matched block's EXPOSED faces (a face touching an actual
@@ -573,11 +602,121 @@ public class SBAdditionsConfig {
         "minecraft:gray_wool"
     ));
     public int     blockHighlightScanRadius   = 24;
-    public int     blockHighlightScanInterval = 10; // ticks between rescans
+    // Off by default — uses your actual render/view distance as the scan radius instead of the
+    // slider above, so nothing past what's actually rendered can ever be missed. Real risk at long
+    // render distances: the scanned volume grows with the CUBE of this radius, so going from 24 to,
+    // say, 200 (a high render distance in blocks) is roughly 500x more positions per scan, not 8x —
+    // View Cone Filter and Mesh Mode both help, but this can still be a genuine performance cliff on
+    // a large render distance. Meant to be tried and judged, not assumed safe.
+    public boolean blockHighlightUnlimitedScanRadius = false;
+    // Minimum ticks between scan STARTS, not a fixed cadence — a scan that finishes faster than
+    // this starts its successor immediately rather than waiting out the rest of a window it didn't
+    // need (see BlockHighlight.onTick). Low by default since this is depth-tested and meant to look
+    // attached to the currently-visible world — unlike an X-ray ESP, staleness here reads as
+    // genuinely broken, not just "a bit behind."
+    public int     blockHighlightScanInterval = 2;
     public int     blockHighlightColorR       = 255;
     public int     blockHighlightColorG       = 100;
     public int     blockHighlightColorB       = 0;
     public int     blockHighlightAlpha        = 90; // 0-255 — this IS the whole visual (no wireframe), so more visible than a typical "subtle fill" default
+    // Drops a block from the highlight the instant you mine it, instead of waiting up to
+    // blockHighlightScanInterval ticks for the next periodic rescan.
+    public boolean blockHighlightRemoveMinedBlocks = true;
+    // Off (default) = the current flat translucent fill. On = blended with BlendFunction.OVERLAY
+    // instead, reading more like a tint on the block's actual rendered color than a flat colored
+    // fill sitting on top of it. Still plain WorldRenderEvents geometry either way — no chunk-mesh
+    // integration, so this is unaffected by Sodium replacing vanilla's own chunk renderer.
+    public boolean blockHighlightTintMode = false;
+    // Experimental (default off): bakes highlight quads directly into the chunk mesh via a
+    // ModelModifier.AfterBakeBlock wrapper (see HighlightMeshModel) instead of a separate
+    // WorldRenderEvents draw call every frame. Goes through Sodium's own mesh build and
+    // occlusion/frustum culling exactly like any other block face (Sodium 0.6.0+ has native Fabric
+    // Rendering API support, no Indium needed), so this is what actually makes Block Highlight feel
+    // real-time on a large scan radius — the cost is paid once per chunk rebuild, not once per frame.
+    // Overrides Tint Mode above while on (they render through different pipelines entirely).
+    public boolean blockHighlightMeshMode = false;
+    // A thin border around each highlighted face in its own color, distinct from the fill — default
+    // width matches "1 pixel on a 16x16 texture" (1/16 of a block face), a familiar reference scale.
+    // Works in both the normal overlay and Mesh Mode.
+    public boolean blockHighlightBorderEnabled = false;
+    public double  blockHighlightBorderWidth   = 1.0 / 16.0;
+    public int     blockHighlightBorderColorR  = 255;
+    public int     blockHighlightBorderColorG  = 255;
+    public int     blockHighlightBorderColorB  = 255;
+    public int     blockHighlightBorderAlpha   = 255;
+    // Caution-tape style: the border alternates between Border Color above and Border Color 2 in
+    // segments along its length, instead of one solid color. Segment Length is world-space (blocks)
+    // per stripe. Animated scrolls the alternation over time (normal overlay only — see
+    // blockHighlightBorderStripeAnimated's own comment for why Mesh Mode's version is static).
+    public boolean blockHighlightBorderStriped        = false;
+    public int     blockHighlightBorderColor2R        = 0;
+    public int     blockHighlightBorderColor2G        = 0;
+    public int     blockHighlightBorderColor2B        = 0;
+    public int     blockHighlightBorderColor2Alpha    = 255;
+    public double  blockHighlightBorderStripeSegmentLength = 0.1;
+    // Redraws every frame anyway, so animating the stripe phase costs nothing extra there. Mesh
+    // Mode's border is baked once per chunk rebuild — animating it would mean rebuilding the chunk
+    // mesh continuously just for a cosmetic scroll, which is exactly the kind of cost Mesh Mode
+    // exists to avoid, so its stripes are always static regardless of this toggle.
+    public boolean blockHighlightBorderStripeAnimated  = true;
+    public double  blockHighlightBorderStripeSpeed     = 1.0; // blocks/sec the pattern scrolls
+    // Coarse "skip positions well outside the view cone" pre-filter during the scan — a real perf
+    // win for the normal (non-mesh) overlay path, but off by default because under Mesh Mode it makes
+    // the matched SET itself churn just from turning the camera (a position leaves/re-enters the view
+    // cone with no actual world change), and every such change is a real chunk mesh rebuild there —
+    // costly enough to cause serious lag on a large scan radius. Safe to opt into once your radius is
+    // small enough that the extra rebuilds this can cause under Mesh Mode aren't a problem.
+    public boolean blockHighlightViewConeFilter = false;
+    // Extra degrees added on top of your actual FOV before a position counts as "outside the view
+    // cone" — without real margin, a block sitting right at the edge of your screen would pop in/out
+    // of the highlighted set (and, under Mesh Mode, trigger a rebuild) every time it crosses that
+    // exact boundary as you turn, which reads as a small delay before it appears. Higher = blocks
+    // get included earlier (before they're actually on screen), trading a bit of wasted scan work
+    // for that pop-in being less noticeable.
+    public double blockHighlightViewConeMarginDegrees = 40.0;
+    // Cycles each highlighted block's color through blockHighlightColorCycleColors over time,
+    // instead of a fixed color — each block runs on its own offset (derived from its position) so
+    // they're not all synced to the same phase. Overrides both the global Color and any per-pattern
+    // color override while on.
+    public boolean blockHighlightColorCycleEnabled = false;
+    public List<String> blockHighlightColorCycleColors = new ArrayList<>(Arrays.asList(
+        "red", "gold", "yellow", "lime", "aqua", "light_purple"
+    ));
+    public double  blockHighlightColorCycleSeconds = 1.5; // seconds to fade from one color to the next
+
+    // RGB Mode — smooth full-spectrum rainbow instead of a fixed color or a manual Color Cycle list;
+    // each block runs on its own hue offset (derived from its position, same idea as Color Cycle)
+    // so they're not all synced to the same color. Overrides Color/per-pattern color (fill) or
+    // Border Color/Striped (border) while its own toggle is on. Independent toggles for fill vs
+    // border since you might want one animated and not the other. In Mesh Mode the fill/border are
+    // baked once per chunk rebuild, so RGB Mode there is a STATIC rainbow (hue purely from position,
+    // no time term) rather than animated — same reasoning as Border Stripe Animated being non-mesh
+    // only, see its comment.
+    public boolean blockHighlightRgbMode            = false;
+    public double  blockHighlightRgbSpeed            = 0.2; // full hue rotations per second
+    public boolean blockHighlightBorderRgbMode       = false;
+    public double  blockHighlightBorderRgbSpeed      = 0.2;
+
+    // Border's own Color Cycle — same idea as the fill's (a configurable list, not the full rainbow
+    // RGB Mode is), for parity between the fill and border coloring options: each gets Static /
+    // Cycle(list) / RGB(rainbow), with Striped as an extra border-only spatial option on top. Two
+    // colors in the list gives a simple back-and-forth pulse; more than two cycles through all of
+    // them in order. Overrides Border Color and any per-pattern outline color while on (same
+    // precedence Color Cycle already has over the fill's own per-pattern color) — RGB Mode still
+    // takes precedence over this if both are somehow on, same as it does over Striped.
+    public boolean blockHighlightBorderColorCycleEnabled = false;
+    public List<String> blockHighlightBorderColorCycleColors = new ArrayList<>(Arrays.asList(
+        "white", "black"
+    ));
+    public double  blockHighlightBorderColorCycleSeconds = 1.5;
+
+    // Off by default (extra per-target world lookup every frame in the normal overlay): follows the
+    // block's own actual collision shape instead of always drawing a full 1x1x1 cube, so a lever,
+    // hopper, bed, etc. highlights as its real thin/short/angled shape rather than a full block. In
+    // Mesh Mode the fill already inherently follows the real shape (it tints the block's own actual
+    // quads, whatever shape those are) regardless of this toggle — this only changes the BORDER
+    // there, and the fill+border shape in the normal overlay.
+    public boolean blockHighlightRespectBlockShape = false;
 
     // Mob Hitbox — deliberately NOT called "ESP": a normal depth-tested wireframe box around
     // matched entities, hidden behind walls/terrain like anything else in the world, never drawn
@@ -591,6 +730,10 @@ public class SBAdditionsConfig {
     public int     mobHitboxColorB     = 255;
     public int     mobHitboxColorA     = 255;
     public float   mobHitboxLineWidth  = 2.0f;
+    // Semi-transparent fill on the hitbox's faces, alongside the wireframe — same color as the
+    // wireframe (mobHitboxColorR/G/B), just its own independent (lower) alpha.
+    public boolean mobHitboxFillEnabled = true;
+    public int     mobHitboxFillAlpha   = 40;
     public boolean mobHitboxExactMatch = false;
     public int     mobHitboxMaxRendered = 300; // 0 = uncapped
 

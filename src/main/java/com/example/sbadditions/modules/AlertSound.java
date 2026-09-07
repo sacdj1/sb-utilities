@@ -122,17 +122,22 @@ public class AlertSound {
                 try {
                     playVanillaSound(vanillaId, volumePercent, pan);
                     return;
-                } catch (Exception e) {
+                } catch (Throwable e) {
+                    // Throwable, not just Exception — a missing/mismatched native library (e.g. STB
+                    // Vorbis under this exact Fabric/Loom classpath) throws an Error subtype
+                    // (UnsatisfiedLinkError etc.), not an Exception. Catching only Exception let that
+                    // kind of failure escape uncaught with no chat warning at all — it looked like
+                    // "nothing happens" instead of a reportable error.
                     warnOnce("[SSBU] " + logTag + " vanilla sound \"" + path + "\" couldn't be played ("
-                        + e.getMessage() + ") — using the built-in beep instead.");
+                        + describe(e) + ") — using the built-in beep instead.");
                     // fall through to the synthesized beep below
                 }
             } else {
                 try {
                     playFile(new File(path), volumePercent, pan);
                     return;
-                } catch (Exception e) {
-                    warnOnce("[SSBU] " + logTag + " sound file couldn't be played (" + e.getMessage()
+                } catch (Throwable e) {
+                    warnOnce("[SSBU] " + logTag + " sound file couldn't be played (" + describe(e)
                         + ") — using the built-in beep instead. Check the path in ModMenu (WAV/AIFF/AU, OGG, "
                         + "or a Minecraft sound id like block.note_block.bell — MP3 isn't supported).");
                     // fall through to the synthesized beep below
@@ -142,9 +147,17 @@ public class AlertSound {
 
         try {
             playBeep(volumePercent, pan);
-        } catch (Exception e) {
-            warnOnce("[SSBU] " + logTag + " alert sound failed entirely (" + e.getMessage() + ").");
+        } catch (Throwable e) {
+            warnOnce("[SSBU] " + logTag + " alert sound failed entirely (" + describe(e) + ").");
         }
+    }
+
+    /** {@code Throwable#getMessage()} is often null for Errors (e.g. UnsatisfiedLinkError sometimes
+     *  carries no message at all) — falls back to the class name so the chat warning is never just
+     *  "(null)", which was useless for actually diagnosing what failed. */
+    private static String describe(Throwable e) {
+        String msg = e.getMessage();
+        return (msg == null || msg.isBlank()) ? e.getClass().getSimpleName() : msg;
     }
 
     private static void playFile(File file, int volumePercent, Double pan) throws Exception {
@@ -326,15 +339,20 @@ public class AlertSound {
         return pcm;
     }
 
-    private static long lastWarnTick = -1;
+    // Keyed by the message itself (not a single shared timestamp) — a single shared cooldown meant
+    // a Teleport Guard failure would silently suppress a completely unrelated Menu Throttle failure
+    // (or even a retry of the SAME failure) for the next 30s, which looked like "sometimes nothing
+    // happens" while actively debugging even though the same error was recurring every time.
+    private static final java.util.Map<String, Long> lastWarnTick = new java.util.HashMap<>();
 
     private static void warnOnce(String msg) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null) return;
         // Cheap de-dupe: a broken file path would otherwise re-warn every single trigger.
         long now = System.currentTimeMillis();
-        if (now - lastWarnTick < 30_000) return;
-        lastWarnTick = now;
+        Long last = lastWarnTick.get(msg);
+        if (last != null && now - last < 30_000) return;
+        lastWarnTick.put(msg, now);
         mc.player.sendMessage(Text.literal(msg).formatted(Formatting.RED), false);
     }
 }

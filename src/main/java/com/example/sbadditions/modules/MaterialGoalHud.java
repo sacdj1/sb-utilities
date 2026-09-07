@@ -25,26 +25,41 @@ public class MaterialGoalHud {
         HudRenderCallback.EVENT.register(MaterialGoalHud::render);
     }
 
+    /** Common shape for a single HUD row, whichever goal category it came from — see
+     *  {@link StatGoalTracker} for why Stat Goals need their own category alongside Material Goals'
+     *  chain/tier-based one instead of being shoehorned into that model. */
+    private record HudRow(String label, double fraction) {}
+
     private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
-        if (!cfg.materialGoalsHudEnabled || cfg.materialGoals.isEmpty()) return;
+        if (!cfg.materialGoalsHudEnabled) return;
+        if (cfg.materialGoals.isEmpty() && cfg.statGoals.isEmpty()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null) return;
 
-        List<MaterialGoalTracker.Progress> progress = MaterialGoalTracker.computeAll(mc);
-        if (progress.isEmpty()) return;
+        List<MaterialGoalTracker.Progress> materialProgress = MaterialGoalTracker.computeAll(mc);
+        List<StatGoalTracker.Progress> statProgress = StatGoalTracker.computeAll();
+        if (materialProgress.isEmpty() && statProgress.isEmpty()) return;
 
         var tr = mc.textRenderer;
         float scale = cfg.materialGoalsHudScale <= 0 ? 1.0f : cfg.materialGoalsHudScale;
         int padX = 5, padY = 4;
-        int innerW = BAR_W;
-        for (var p : progress) {
+
+        List<HudRow> rows = new java.util.ArrayList<>();
+        for (var p : materialProgress) {
             String label = p.chain().id() + " (" + p.tier().id() + "): "
                 + fmt(p.currentInTier()) + "/" + fmt(p.targetInTier());
-            innerW = Math.max(innerW, tr.getWidth(label));
+            rows.add(new HudRow(label, p.fraction()));
         }
+        for (var p : statProgress) {
+            String label = p.goal().statKey() + ": " + fmt(p.current()) + "/" + fmt(p.goal().targetAmount());
+            rows.add(new HudRow(label, p.fraction()));
+        }
+
+        int innerW = BAR_W;
+        for (var row : rows) innerW = Math.max(innerW, tr.getWidth(row.label()));
         int boxW = innerW + padX * 2;
-        int boxH = ROW_H * progress.size() + padY * 2 + tr.fontHeight * progress.size();
+        int boxH = ROW_H * rows.size() + padY * 2 + tr.fontHeight * rows.size();
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
@@ -83,18 +98,16 @@ public class MaterialGoalHud {
         ctx.fill(0, 0, boxW, boxH, 0x90000000);
 
         int rowY = padY;
-        for (var p : progress) {
-            String label = p.chain().id() + " (" + p.tier().id() + "): "
-                + fmt(p.currentInTier()) + "/" + fmt(p.targetInTier())
-                + " (" + (int) (p.fraction() * 100) + "%)";
+        for (var row : rows) {
+            String label = row.label() + " (" + (int) (row.fraction() * 100) + "%)";
             ctx.drawText(tr, label, padX, rowY, 0xFFFFFFFF, true);
             rowY += tr.fontHeight + 1;
 
             int barX = padX;
             int barY = rowY;
             ctx.fill(barX, barY, barX + BAR_W, barY + BAR_H, 0xFF202020);
-            int fillW = (int) (BAR_W * p.fraction());
-            int barColor = p.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
+            int fillW = (int) (BAR_W * row.fraction());
+            int barColor = row.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
             if (fillW > 0) ctx.fill(barX, barY, barX + fillW, barY + BAR_H, barColor);
             rowY += BAR_H + 3;
         }

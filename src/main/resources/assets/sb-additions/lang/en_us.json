@@ -6,7 +6,6 @@
   "key.sb-additions.no-break":    "Toggle No Break",
   "key.sb-additions.no-interact": "Toggle No Interact",
   "key.sb-additions.goal-screen": "Open Material Goals",
-  "key.sb-additions.auto-deploy": "Toggle Auto Deploy",
   "key.sb-additions.invis-player-esp": "Toggle Invisible Player ESP",
   "key.sb-additions.vanish-player-esp": "Toggle Vanished Player ESP",
   "key.sb-additions.profile-screen": "Open Config Profiles",
@@ -14,5 +13,6 @@
   "key.sb-additions.deploy-helper": "Toggle Deploy Helper",
   "key.sb-additions.creeper-warning": "Toggle Creeper Warning",
   "key.sb-additions.angry-mob-warning": "Toggle Angry Mob Warning",
-  "key.sb-additions.mob-hitbox": "Toggle Mob Hitbox"
+  "key.sb-additions.mob-hitbox": "Toggle Mob Hitbox",
+  "key.sb-additions.optimal-mining-helper": "Toggle Optimal Mining Helper"
 }
