@@ -75,8 +75,8 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .build());
 
             general.addEntry(eb.startBooleanToggle(Component.literal("Scrollable Tooltips"), cfg.scrollableTooltipsEnabled)
-                .setDefaultValue(false)
-                .setTooltip(Component.literal("Lets the mouse wheel scroll a hovered item's tooltip when it has more\nlines than fit on screen, instead of the tooltip just running off the\nedge. Off by default since it changes what scrolling does while\nhovering an item."))
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("Lets the mouse wheel scroll a hovered item's tooltip when it has more\nlines than fit on screen, instead of the tooltip just running off the\nedge. Only changes anything for tooltips that are actually too tall\nto fit — turn off if you'd rather the mouse wheel do something else\nwhile hovering an item."))
                 .setSaveConsumer(v -> cfg.scrollableTooltipsEnabled = v)
                 .build());
 
@@ -111,27 +111,39 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(new ArrayList<>(Arrays.asList(
                     "stained_glass", "mithril", "minecraft:prismarine",
                     "minecraft:prismarine_bricks", "minecraft:cyan_terracotta", "minecraft:gray_wool")))
-                .setTooltip(Component.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name). Add a trailing color (name or hex, e.g. \"mithril gold\"\nor \"mithril #FFD700\") to override the global Color just for that\npattern. An 8-digit hex (\"mithril #FFD700A0\", RRGGBBAA) also overrides\nthe global Alpha just for that pattern — a plain 6-digit/named color\nstill just uses the global Alpha. Add a SECOND trailing color\n(\"mithril gold #000000\") to additionally override the global Border\nColor for that pattern too (\"Outlined\") — bulk-editable via /ssbu\nblockhighlight set outlined pattern1 fill1 outline1 pattern2 ..."))
+                .setTooltip(Component.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name). Add a trailing color (name or hex, e.g. \"mithril gold\"\nor \"mithril #FFD700\") to override the global Color just for that\npattern. An 8-digit hex (\"mithril #FFD700A0\", RRGGBBAA) also overrides\nthe global Alpha just for that pattern — a plain 6-digit/named color\nstill just uses the global Alpha. Add a SECOND trailing color\n(\"mithril gold #000000\") to additionally override the global Border\nColor for that pattern too (\"Outlined\") — bulk-editable via /ssbu\nblock set outlined pattern1 fill1 outline1 pattern2 ...\nEach pattern can also end with flat/notexture or noflat/texture to\noverride the global Flat Color toggle just for it, mixed freely with\nevery other pattern's own choice (e.g. \"mithril gold #000000 flat\").\nReplace a single outline color with \"outlineAnimated color1 color2\n...\" (2+ colors) for a per-pattern animated outline cycle instead of\na static one — a static (per-block) pick from the list in Mesh Mode\n(always on in this build), same as every other animation here. Add\n\"exact\" or \"substring\"/\"contains\" to override the global Exact Match\ntoggle just for that pattern. Add \"glow0\" through \"glow15\" to\noverride the global Emissive Level just for that pattern (also\naddable one at a time via /ssbu block add color <pattern> <color>\nglowN or /ssbu block add outlined <pattern> <fill> <outline> glowN).\nAdd \"nooutline\"/\"noborder\" to force NO border for just that pattern,\neven while the global Border toggle is on for everyone else."))
                 .setSaveConsumer(v -> cfg.blockHighlightBlocks = new ArrayList<>(v))
                 .build());
 
             highlight.addEntry(eb.startIntSlider(Component.literal("Scan Radius"), cfg.blockHighlightScanRadius, 4, 64)
                 .setDefaultValue(24)
-                .setTooltip(Component.literal("How far around you to scan for matching blocks. Ignored while\nUnlimited Scan Radius below is on."))
+                .setTooltip(Component.literal("How far around you to scan for matching blocks. Ignored while\nGlobal Mode below is on."))
                 .setSaveConsumer(v -> cfg.blockHighlightScanRadius = v)
                 .build());
 
-            highlight.addEntry(eb.startBooleanToggle(Component.literal("Unlimited Scan Radius"), cfg.blockHighlightUnlimitedScanRadius)
+            highlight.addEntry(eb.startBooleanToggle(Component.literal("Square Radius"), cfg.blockHighlightSquareRadius)
                 .setDefaultValue(false)
-                .setTooltip(Component.literal("Uses your actual render/view distance as the scan radius instead of\nthe slider above, so nothing rendered can ever be outside the scan.\nThe scanned volume grows with the CUBE of the radius though — going\nfrom 24 to a high render distance can be roughly 100-500x more\npositions per scan, not proportional. Try it and judge for yourself;\nView Cone Filter and Mesh Mode both help, but this can still be a\ngenuine performance cliff at long render distances."))
-                .setSaveConsumer(v -> cfg.blockHighlightUnlimitedScanRadius = v)
+                .setTooltip(Component.literal("Off (default): the scan volume is a sphere — positions farther than\nScan Radius in straight-line distance are skipped, roughly half the\npositions of the equivalent cube. On restores the old cube-shaped\nscan (every position within Scan Radius on EACH axis, including the\ncorners well past the sphere's edge)."))
+                .setSaveConsumer(v -> cfg.blockHighlightSquareRadius = v)
                 .build());
 
-            highlight.addEntry(eb.startBooleanToggle(Component.literal("Respect Block Shape"), cfg.blockHighlightRespectBlockShape)
-                .setDefaultValue(false)
-                .setTooltip(Component.literal("Follows the block's own actual collision shape instead of always\ndrawing a full 1x1x1 cube — a lever, hopper, bed, etc. highlights as\nits real thin/short/angled shape instead of a full block. Normal\noverlay only (fill + border); costs one extra world lookup per\nhighlighted block per frame there. Mesh Mode's FILL already always\nfollows the real shape regardless of this toggle (it tints the\nblock's own actual quads, whatever shape those are) — this toggle\ndoesn't currently change Mesh Mode's border, which still frames the\nfull face."))
-                .setSaveConsumer(v -> cfg.blockHighlightRespectBlockShape = v)
+            // Unlimited Scan Radius removed — used render/view distance as the scan radius directly,
+            // and at a high render distance that's easily enough positions per scan (CUBE-scaling)
+            // to hang the client for real, not just a theoretical performance cliff. Global Mode
+            // below is the actual fix for "cover everything, don't limit by radius" — zero scan cost
+            // regardless of render distance, since there's no scan at all.
+            highlight.addEntry(eb.startBooleanToggle(Component.literal("Global Mode (No Scan)"), cfg.blockHighlightGlobalMode)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("On by default: skips scanning/radius entirely — every loaded block\nwhose TYPE matches a Blocks pattern gets tinted, everywhere,\nregardless of distance, with no scan thread and no per-position\ntracking at all (the match is computed once per pattern-list change,\nnot per position/tick) — no measurable performance cost even\ncovering every matching block. Border works here too (computed live\nper block from its neighbours rather than precomputed by a scan).\nTradeoff: Scan Radius/Square Radius/View Cone Filter/Remove Mined\nBlocks all stop applying. Also no ANIMATION of any kind (RGB Mode,\nColor Cycle, Striped Border) — like the rest of Mesh Mode, this is\ncomputed once and only changes when the pattern list itself changes,\nnot per-frame; a true animated texture (cycling frames, like a\nresource pack's own animated blocks) isn't implemented. Turn off to\ngo back to the scan-radius system."))
+                .setSaveConsumer(v -> cfg.blockHighlightGlobalMode = v)
                 .build());
+
+            // Respect Block Shape toggle removed from this 26.1 build's UI — it only ever affected
+            // the classic (non-mesh) overlay, which is permanently off here (see the Tint/Mesh Mode
+            // comment above). Mesh Mode's fill already always follows the real block shape regardless
+            // of this setting, and its border now always skips itself for non-full-cube blocks
+            // instead (see HighlightMeshModel.isFullCubeShape) — so there's nothing left for this
+            // toggle to actually control in this build.
 
             highlight.addEntry(eb.startIntSlider(Component.literal("Scan Interval (ticks)"), cfg.blockHighlightScanInterval, 1, 100)
                 .setDefaultValue(2)
@@ -165,8 +177,20 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             highlight.addEntry(eb.startIntSlider(Component.literal("Alpha"), cfg.blockHighlightAlpha, 0, 255)
                 .setDefaultValue(90)
-                .setTooltip(Component.literal("Normal overlay: opacity of the flat fill. Mesh Mode: strength of the\ntint blended into the block's own rendered color (0 = no tint, 255 =\nfull flat color) — either way, higher means more of the highlight\ncolor and less of the original showing through."))
+                .setTooltip(Component.literal("Strength of the tint blended into the block's own rendered color (0\n= no tint, 255 = full flat color). Ignored by Mesh Mode's fill while\nFlat Color below is on (always full strength there); still controls\nthe border."))
                 .setSaveConsumer(v -> cfg.blockHighlightAlpha = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Component.literal("Flat Color"), cfg.blockHighlightFlatColor)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("On (default): Mesh Mode's fill replaces the block's own texture with\na flat solid color — reads like a real texture swap (\"resource-pack\nstyle\") rather than a tint. Off: blends the color toward the block's\nactual texture at Alpha's strength instead (0 = pure original\ntexture, 255 = fully flat — same math, just under your control via\nthe slider instead of always maxed). Computed live per-pixel at\nrender time, not baked into a separate texture, so this costs nothing\nextra."))
+                .setSaveConsumer(v -> cfg.blockHighlightFlatColor = v)
+                .build());
+
+            highlight.addEntry(eb.startIntSlider(Component.literal("Emissive Level"), cfg.blockHighlightEmissiveLevel, 0, 15)
+                .setDefaultValue(0)
+                .setTooltip(Component.literal("0 (default, off): no effect. 1-15: a real vanilla block-light level\nused as a MINIMUM brightness floor for the highlighted fill — the\nsame mechanism glowstone/sea lanterns use, so it never renders\ndarker than this regardless of the block's actual local lighting\n(dark cave, night, shadow, ...), but can still render brighter in\ndirect light. Per-pattern override: add \"glow0\" through \"glow15\" as\na trailing word on a Blocks entry to set just that pattern's level,\nindependent of this global default. Mesh Mode only."))
+                .setSaveConsumer(v -> cfg.blockHighlightEmissiveLevel = v)
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Component.literal("Remove Mined Blocks"), cfg.blockHighlightRemoveMinedBlocks)
@@ -175,16 +199,16 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.blockHighlightRemoveMinedBlocks = v)
                 .build());
 
-            highlight.addEntry(eb.startBooleanToggle(Component.literal("Tint Mode"), cfg.blockHighlightTintMode)
-                .setDefaultValue(false)
-                .setTooltip(Component.literal("Blends the overlay onto the block's actual rendered color instead of\na flat translucent fill on top of it — reads more like a texture tint.\nStill plain WorldRenderEvents geometry either way (not baked into the\nchunk mesh), so this has no interaction with Sodium. Ignored while\nMesh Mode below is on."))
-                .setSaveConsumer(v -> cfg.blockHighlightTintMode = v)
-                .build());
+            // Tint Mode / Mesh Mode toggles removed from this 26.1 build's UI — the classic
+            // (non-mesh) overlay this pair configures currently hits a real 26.1 rendering-pipeline
+            // issue (see BlockHighlight.syncMeshIfChanged's comment), so Mesh Mode's baked-into-the-
+            // chunk-mesh path is always used regardless of either setting; exposing the toggles would
+            // just be dead UI that silently does nothing.
 
-            highlight.addEntry(eb.startBooleanToggle(Component.literal("Mesh Mode"), cfg.blockHighlightMeshMode)
-                .setDefaultValue(false)
-                .setTooltip(Component.literal("EXPERIMENTAL. Bakes the highlight directly into the chunk mesh\ninstead of drawing a separate overlay every frame — goes through\nSodium's own mesh build and culling like any other block face, which\nis what actually makes large scan radii feel real-time. Touches real\nterrain rendering (forces affected chunk sections to rebuild when the\nhighlighted set changes), so if anything looks wrong — missing\ngeometry, a chunk that won't update — turn this back off; the normal\noverlay above is unaffected and always available as a fallback."))
-                .setSaveConsumer(v -> cfg.blockHighlightMeshMode = v)
+            highlight.addEntry(eb.startBooleanToggle(Component.literal("Exact Match"), cfg.blockHighlightExactMatch)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("On (default): the full display name/registry id must match exactly,\nno partial matching — \"stone\" only matches Stone, not Cobblestone/\nSandstone/Stone Bricks/etc. Off: a pattern matches anywhere inside a\nblock's display name, and as a \"_pattern\" registry-id suffix — e.g.\n\"blue_stained_glass\" also matches Blue Stained Glass Pane."))
+                .setSaveConsumer(v -> cfg.blockHighlightExactMatch = v)
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Component.literal("Border"), cfg.blockHighlightBorderEnabled)
@@ -756,6 +780,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.teleportGuardRespawnSuppressWindowTicks = v)
                 .build());
 
+            teleportGuard.addEntry(eb.startIntSlider(Component.literal("Focus-Regain Suppression Window (ticks)"), cfg.teleportGuardFocusSuppressWindowTicks, 1, 400)
+                .setDefaultValue(100)
+                .setTooltip(Component.literal("How long after alt-tabbing back into the game a reposition still\ncounts as self-triggered movement-desync correction, not a staff\ncheck. Also auto-extends for up to 2s past the alt-tab itself if you\nmove the mouse in that window — the correction is usually provoked\nby that first look movement, not the focus event alone, so a too-\ntight window here was still false-triggering on \"tab back in, then\nmove the mouse a moment later.\""))
+                .setSaveConsumer(v -> cfg.teleportGuardFocusSuppressWindowTicks = v)
+                .build());
+
             java.util.function.BiConsumer<String, String> teleportGuardDisableToggle = (label, key) ->
                 teleportGuard.addEntry(eb.startBooleanToggle(Component.literal(label), cfg.teleportGuardForceDisableKeys.contains(key))
                     .setDefaultValue(false)
@@ -1043,7 +1073,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             creeperWarning.addEntry(eb.startBooleanToggle(Component.literal("Direction Arrow"), cfg.creeperWarningArrowEnabled)
                 .setDefaultValue(true)
-                .setTooltip(Component.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-matching creeper — accounts for looking\nup/down as well as left/right, not just a flat compass."))
+                .setTooltip(Component.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-matching creeper — see Pitch-Aware below for\nwhether it also accounts for looking up/down, not just left/right."))
                 .setSaveConsumer(v -> cfg.creeperWarningArrowEnabled = v)
                 .build());
 
@@ -1051,6 +1081,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(60)
                 .setTooltip(Component.literal("Distance in pixels from the center of the screen the arrows are\ndrawn at."))
                 .setSaveConsumer(v -> cfg.creeperWarningArrowRadius = v)
+                .build());
+
+            creeperWarning.addEntry(eb.startBooleanToggle(Component.literal("Direction Arrow Pitch-Aware"), cfg.creeperWarningArrowPitchAware)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("On (default): the arrow tilts up/down for a creeper above/below\nyour eye level, not just left/right for one to the side. Off: a\nsimpler \"flat compass\" that only ever points left/right, ignoring\nheight entirely — easier to read at a glance, less precise."))
+                .setSaveConsumer(v -> cfg.creeperWarningArrowPitchAware = v)
                 .build());
 
             // ── Angry Mob Warning ────────────────────────────────────────────
@@ -1106,7 +1142,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             angryMob.addEntry(eb.startBooleanToggle(Component.literal("Direction Arrow"), cfg.angryMobWarningArrowEnabled)
                 .setDefaultValue(true)
-                .setTooltip(Component.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-targeting mob — accounts for looking up/down\nas well as left/right, not just a flat compass."))
+                .setTooltip(Component.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-targeting mob — see Pitch-Aware below for\nwhether it also accounts for looking up/down, not just left/right."))
                 .setSaveConsumer(v -> cfg.angryMobWarningArrowEnabled = v)
                 .build());
 
@@ -1114,6 +1150,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(60)
                 .setTooltip(Component.literal("Distance in pixels from the center of the screen the arrows are\ndrawn at."))
                 .setSaveConsumer(v -> cfg.angryMobWarningArrowRadius = v)
+                .build());
+
+            angryMob.addEntry(eb.startBooleanToggle(Component.literal("Direction Arrow Pitch-Aware"), cfg.angryMobWarningArrowPitchAware)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("On (default): the arrow tilts up/down for a mob above/below your\neye level, not just left/right for one to the side. Off: a simpler\n\"flat compass\" that only ever points left/right, ignoring height\nentirely — easier to read at a glance, less precise."))
+                .setSaveConsumer(v -> cfg.angryMobWarningArrowPitchAware = v)
                 .build());
 
             angryMob.addEntry(eb.startDoubleField(Component.literal("Facing Angle"), cfg.angryMobWarningFacingAngleDegrees)

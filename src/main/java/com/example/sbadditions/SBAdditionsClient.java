@@ -100,7 +100,8 @@ public class SBAdditionsClient implements ClientModInitializer {
                     .append("  ").append(row("Deploy Helper", "deployhelper.enabled", c.deployHelperEnabled)));
                 mc.player.sendSystemMessage(row("Creeper Warning", "creeperwarning.enabled", c.creeperWarningEnabled)
                     .append("  ").append(row("Angry Mob Warning", "angrymob.enabled", c.angryMobWarningEnabled)));
-                mc.player.sendSystemMessage(row("Mob Hitbox", "mob.enabled", c.mobHitboxEnabled));
+                mc.player.sendSystemMessage(row("Mob Hitbox", "mob.enabled", c.mobHitboxEnabled)
+                    .append("  ").append(row("Teleport Guard", "teleportguard.enabled", c.teleportGuardEnabled)));
             }
         });
 

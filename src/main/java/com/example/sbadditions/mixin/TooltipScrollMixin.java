@@ -26,7 +26,7 @@ import java.util.List;
 public abstract class TooltipScrollMixin {
 
     @Shadow
-    protected Slot focusedSlot;
+    protected Slot hoveredSlot;
 
     @Shadow
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
@@ -38,7 +38,7 @@ public abstract class TooltipScrollMixin {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.scrollableTooltipsEnabled) return;
 
-        Slot slot = this.focusedSlot;
+        Slot slot = this.hoveredSlot;
         if (slot == null || !slot.hasItem()) return;
 
         TooltipScroll.noteSlot(slot);

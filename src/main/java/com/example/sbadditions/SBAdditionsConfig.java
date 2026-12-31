@@ -27,7 +27,7 @@ public class SBAdditionsConfig {
     // Lets the mouse wheel scroll a hovered item's tooltip when it has more lines than fit on
     // screen at once, instead of the tooltip just getting cut off / running off-screen. Off by
     // default since it changes what scrolling does while hovering an item.
-    public boolean scrollableTooltipsEnabled = false;
+    public boolean scrollableTooltipsEnabled = true;
     // Default mode slides the whole tooltip block up so lines that ran off the bottom of the
     // screen come into view — nothing is ever hidden, you're just panning. Turning this on
     // switches to the old mode instead: scrolling drops lines off the top one at a time.
@@ -37,10 +37,27 @@ public class SBAdditionsConfig {
     // normal play. Toggle with /ssbu devmode.
     public boolean devModeEnabled = false;
 
+    // Vanilla positions the crosshair via integer math ((screenWidth - 15) / 2), truncating away
+    // the fractional half-pixel that would put it at the screen's true mathematical center — small
+    // but visible, and shifts with window size/GUI scale parity. Redirects vanilla's own crosshair
+    // draw to a float-precision equivalent instead — see CrosshairCenterMixin.
+    public boolean centerCrosshairEnabled = false;
+
     // Attackable Indicator — small triangle drawn just below the crosshair whenever whatever's
     // under it right now is a live, attackable entity (same one vanilla itself would swing at).
     // Purely visual, never touches your aim or attack.
     public boolean attackableIndicatorEnabled  = true;
+    // [Debug] Off by default so this can't be used to detect fully invisible mobs/players that
+    // shouldn't be detectable at all (charged creepers are always shown regardless — vanilla
+    // already reveals their glow outline while invisible).
+    public boolean attackableIndicatorShowInvisible = false;
+    public boolean attackableIndicatorUseText  = true;
+    // Positions using the same sub-pixel-precise true center CrosshairCenterMixin uses, instead of
+    // the window's already-rounded getScaledWidth()/2 — keeps this lined up with the crosshair
+    // even at window sizes/GUI scales where plain integer centering is a pixel off.
+    public boolean attackableIndicatorMatchCrosshair = false;
+    public String  attackableIndicatorText     = "🞖";
+    public float   attackableIndicatorTextScale = 1.0f;
     public int     attackableIndicatorSize     = 6;
     public int     attackableIndicatorOffsetY  = 12;
     public int     attackableIndicatorColorR   = 255;
@@ -58,6 +75,14 @@ public class SBAdditionsConfig {
     // Wind HUD
     public boolean windEnabled            = false;
     public boolean windHudEnabled         = true;
+    // The small "you're already aligned" marker — same option set as Attackable Indicator: a plain
+    // square by default, optionally a text label, and an option to position it using the same
+    // sub-pixel-precise true screen center CrosshairCenterMixin uses.
+    public boolean windDotUseText        = false;
+    public String  windDotText           = "🞖";
+    public float   windDotTextScale      = 1.0f;
+    public int     windDotSize           = 4;
+    public boolean windDotMatchCrosshair = false;
     public boolean windAutoAim            = false;
     public double  windAutoSpeed          = 1.5;
     public boolean windInvert             = false;
@@ -107,6 +132,16 @@ public class SBAdditionsConfig {
     public int     cooldownTimersHudX       = -1;
     public int     cooldownTimersHudY       = -1;
     public float   cooldownTimersHudScale   = 1.0f;
+
+    // Cooldown Icons HUD — same wipe-overlay idea as Held Item HUD, but as a draggable row of
+    // icons for EVERY item currently on cooldown across the whole hotbar (and optionally the rest
+    // of the inventory too), not just whatever's currently held.
+    public boolean cooldownIconsHudEnabled           = false;
+    public boolean cooldownIconsHudIncludeInventory  = false;
+    public boolean cooldownIconsHudShowTime          = true;
+    public int     cooldownIconsHudX                 = -1;
+    public int     cooldownIconsHudY                 = -1;
+    public float   cooldownIconsHudScale              = 1.5f;
     public int     hudColorUnknown = 0xAAAAAA;
 
     // Tool Swapper
@@ -190,7 +225,10 @@ public class SBAdditionsConfig {
     // alert is specifically meant to be as attention-grabbing as possible, so it bypasses
     // Minecraft's own volume sliders (only the OS's output volume applies) out of the box.
     public boolean teleportGuardSoundOverrideVolume = true;
-    public String  teleportGuardSoundFile           = "";
+    // Defaults to a real Minecraft sound id (routed through the override path — see AlertSound's
+    // vanilla-sound resolution) instead of leaving this blank, which fell through to the
+    // synthesized beep. Bell fits the "you're being watched, act natural" urgency this alert wants.
+    public String  teleportGuardSoundFile           = "block.bell.use";
     // SkyBlock abilities (Ender Pearl, Aspect of the End, Wither Impact, warp scrolls, ...) all
     // reposition you over the same packet a real staff check would — suppress triggering if the
     // player recently right-clicked while holding an item matching teleportGuardActionItemPatterns,
@@ -227,6 +265,13 @@ public class SBAdditionsConfig {
     // the window has to span the WHOLE death screen -> respawn -> world-load sequence from there,
     // not just the last leg of it, hence the generous default.
     public int     teleportGuardRespawnSuppressWindowTicks = 200; // ~10s
+    // Alt-tab regaining focus gets its own, more generous window too — confirmed live to still
+    // false-trigger at the tight 4-tick action window: the actual desync-correction packet isn't
+    // necessarily sent the INSTANT focus returns, it's typically provoked by the first mouse
+    // movement/look update after tabbing back in, which can land anywhere from instantly to a couple
+    // seconds later depending on how quickly the player actually moves the mouse again. A 0.2s window
+    // barely covers "focus regained," let alone "focus regained, then moved the mouse a moment later."
+    public int     teleportGuardFocusSuppressWindowTicks = 100; // ~5s
     // Teleport pads (Crystal Hollows/Dwarven Mines fast travel, private island warp pads, ...) are
     // walked onto, not right-clicked, so the held-item action check has nothing to catch there —
     // suppresses if you were standing on a block matching teleportGuardPadBlockPatterns just before
@@ -286,6 +331,14 @@ public class SBAdditionsConfig {
      * Use this for all block matching that may involve Hypixel-renamed blocks.
      */
     public static boolean matchesBlock(String actualId, String blockDisplayName, String pattern) {
+        return matchesBlock(actualId, blockDisplayName, pattern, false);
+    }
+
+    /** @param exact  false (default): pattern may match anywhere inside the display name, and the
+     *  registry id may match as a "_pattern" suffix — e.g. "blue_stained_glass" also matches "Blue
+     *  Stained Glass Pane"/minecraft:blue_stained_glass_pane. true: display name and registry id
+     *  must match the FULL pattern exactly, no partial/suffix matching. */
+    public static boolean matchesBlock(String actualId, String blockDisplayName, String pattern, boolean exact) {
         String resolved = com.example.sbadditions.modules.BlockGroups.resolve(pattern);
         if (resolved.contains("|")) {
             for (String sub : resolved.split("\\|")) {
@@ -295,20 +348,21 @@ public class SBAdditionsConfig {
                 // of a clean no-op. Skipping blank segments here is what makes that impossible.
                 String trimmed = sub.trim();
                 if (trimmed.isEmpty()) continue;
-                if (matchesBlockSingle(actualId, blockDisplayName, trimmed)) return true;
+                if (matchesBlockSingle(actualId, blockDisplayName, trimmed, exact)) return true;
             }
             return false;
         }
         if (resolved.isBlank()) return false;
-        return matchesBlockSingle(actualId, blockDisplayName, resolved);
+        return matchesBlockSingle(actualId, blockDisplayName, resolved, exact);
     }
 
-    private static boolean matchesBlockSingle(String actualId, String blockDisplayName, String pattern) {
+    private static boolean matchesBlockSingle(String actualId, String blockDisplayName, String pattern, boolean exact) {
         String lowerPat  = pattern.toLowerCase();
         String lowerName = lowerPat.replace('_', ' ');
-        if (blockDisplayName.contains(lowerName)) return true;
+        if (exact ? blockDisplayName.equals(lowerName) : blockDisplayName.contains(lowerName)) return true;
         String fullPat = lowerPat.contains(":") ? lowerPat : "minecraft:" + lowerPat;
         if (actualId.toLowerCase().equals(fullPat)) return true;
+        if (exact) return false; // no suffix matching on the registry id in strict mode
         String path = fullPat.contains(":") ? fullPat.substring(fullPat.indexOf(':') + 1) : fullPat;
         return actualId.toLowerCase().endsWith("_" + path);
     }
@@ -532,6 +586,10 @@ public class SBAdditionsConfig {
     public int     creeperWarningFacingTicks         = 10;
     public boolean creeperWarningArrowEnabled        = true;
     public int     creeperWarningArrowRadius         = 60;
+    // On (default): the arrow tilts up/down for a target above/below your eye level, not just
+    // left/right for one to the side — see DirectionArrow's own pitchAware doc. Off: a simpler
+    // "flat compass" that only ever points left/right, ignoring target height entirely.
+    public boolean creeperWarningArrowPitchAware     = true;
 
     // Angry Mob Warning: generalizes Creeper Warning's proximity model to mobs actually
     // angry/targeting the player — Angerable mobs (Wolf, Bee, Zombified Piglin, Polar Bear) use
@@ -547,6 +605,8 @@ public class SBAdditionsConfig {
     public boolean angryMobWarningDirectionalSound    = true;
     public boolean angryMobWarningArrowEnabled        = true;
     public int     angryMobWarningArrowRadius         = 60;
+    // Same idea as Creeper Warning's own version of this toggle — see its comment.
+    public boolean angryMobWarningArrowPitchAware     = true;
     public double  angryMobWarningFacingAngleDegrees  = 45.0;
     public int     angryMobWarningFacingTicks         = 10;
     public boolean angryMobWarningExcludeInvisible    = true;
@@ -602,13 +662,40 @@ public class SBAdditionsConfig {
         "minecraft:gray_wool"
     ));
     public int     blockHighlightScanRadius   = 24;
-    // Off by default — uses your actual render/view distance as the scan radius instead of the
-    // slider above, so nothing past what's actually rendered can ever be missed. Real risk at long
-    // render distances: the scanned volume grows with the CUBE of this radius, so going from 24 to,
-    // say, 200 (a high render distance in blocks) is roughly 500x more positions per scan, not 8x —
-    // View Cone Filter and Mesh Mode both help, but this can still be a genuine performance cliff on
-    // a large render distance. Meant to be tried and judged, not assumed safe.
-    public boolean blockHighlightUnlimitedScanRadius = false;
+    // Off by default — the scan volume is a sphere (positions farther than the radius in straight-
+    // line distance are skipped), not a cube — a cube scans roughly twice as many positions for the
+    // same radius, all of them past the sphere's edge in every direction, purely wasted work for a
+    // feature that's supposed to look like a round "range." On restores the old cube-shaped scan.
+    public boolean blockHighlightSquareRadius = false;
+    // On by default (per user testing: covers every matching block with no measurable performance
+    // impact, exactly the "just changes the texture everywhere no matter what" behavior asked for).
+    // On: skips the position-scanning thread and scan radius entirely — instead, every loaded block
+    // whose TYPE matches a configured pattern gets tinted via Mesh Mode, regardless of distance from
+    // the player, with zero scan cost (the match is computed once per pattern-list change, keyed by
+    // Block type, not recomputed per position/tick). Forces Mesh Mode on while active, since there's
+    // no separate overlay draw path for "everywhere." The tradeoff: a mined block stops being
+    // highlighted the instant it's no longer a matching type (which is already how mining actually
+    // works — the block changes into something else), but there's no more per-position
+    // removeMinedBlocks/view-cone/radius tuning, since none of that applies to a global type match.
+    // Turn off to go back to the old scan-radius-based system (still fully supported alongside this).
+    public boolean blockHighlightGlobalMode = true;
+    // On by default: Mesh Mode's tint (both the per-position path and Global Mode) replaces the
+    // block's own texture with a flat solid color instead of blending toward it — reads like a real
+    // texture swap ("resource-pack style") rather than a color-tinted-over-the-original-texture
+    // overlay. Off restores the blend: the tint is composited over the block's own actual texture at
+    // Alpha's strength (0 = pure original texture, 255 = fully flat, same math either way — this
+    // toggle just controls whether Alpha's value or a forced 255 picks the blend strength). Applies
+    // per-pixel in the fragment shader at render time, not baked into a separate static texture, so
+    // it's exactly as cheap as the existing tint and needs no new texture assets.
+    public boolean blockHighlightFlatColor = true;
+    // 0 (default) = off, no effect. 1-15 = a real vanilla block-light value used as a MINIMUM floor
+    // for the highlighted fill's rendered brightness — the exact mechanism vanilla's own
+    // glowstone/sea lantern luminance property uses (a manually packed lightmap coordinate, see
+    // HighlightMeshModel.packLight()), so a match never renders darker than this level regardless of
+    // the block's actual local lighting (dark cave, night, shadow, ...), but can still render
+    // brighter than it in direct light. Per-pattern "glow0".."glow15" (see BlockHighlight.
+    // buildPatterns) overrides this global default just for that pattern.
+    public int     blockHighlightEmissiveLevel = 0;
     // Minimum ticks between scan STARTS, not a fixed cadence — a scan that finishes faster than
     // this starts its successor immediately rather than waiting out the rest of a window it didn't
     // need (see BlockHighlight.onTick). Low by default since this is depth-tested and meant to look
@@ -627,14 +714,19 @@ public class SBAdditionsConfig {
     // fill sitting on top of it. Still plain WorldRenderEvents geometry either way — no chunk-mesh
     // integration, so this is unaffected by Sodium replacing vanilla's own chunk renderer.
     public boolean blockHighlightTintMode = false;
-    // Experimental (default off): bakes highlight quads directly into the chunk mesh via a
+    // Default on: bakes highlight quads directly into the chunk mesh via a
     // ModelModifier.AfterBakeBlock wrapper (see HighlightMeshModel) instead of a separate
     // WorldRenderEvents draw call every frame. Goes through Sodium's own mesh build and
     // occlusion/frustum culling exactly like any other block face (Sodium 0.6.0+ has native Fabric
     // Rendering API support, no Indium needed), so this is what actually makes Block Highlight feel
     // real-time on a large scan radius — the cost is paid once per chunk rebuild, not once per frame.
     // Overrides Tint Mode above while on (they render through different pipelines entirely).
-    public boolean blockHighlightMeshMode = false;
+    public boolean blockHighlightMeshMode = true;
+    // ON by default — off, "stone" as a pattern silently matches every block with "stone" anywhere
+    // in its name (cobblestone, sandstone, stone bricks, ...), which reads as broken/surprising for
+    // the common case of wanting exactly one block. Turn off to get the old substring/suffix
+    // matching back (e.g. "blue_stained_glass" also matching the "_pane" variant).
+    public boolean blockHighlightExactMatch = true;
     // A thin border around each highlighted face in its own color, distinct from the fill — default
     // width matches "1 pixel on a 16x16 texture" (1/16 of a block face), a familiar reference scale.
     // Works in both the normal overlay and Mesh Mode.
@@ -736,6 +828,10 @@ public class SBAdditionsConfig {
     public int     mobHitboxFillAlpha   = 40;
     public boolean mobHitboxExactMatch = false;
     public int     mobHitboxMaxRendered = 300; // 0 = uncapped
+    // Recenters each hitbox on the entity's own interpolated (lastRenderX/Y/Z -> current position)
+    // spot every frame instead of the raw once-per-tick snapshot, so fast-moving mobs don't visibly
+    // "step" between ticks — matches how vanilla renders the entity's own model.
+    public boolean mobHitboxInterpolate = true;
 
     public static void load() {
         if (!Files.exists(PATH)) { save(); return; }

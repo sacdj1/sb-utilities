@@ -42,7 +42,7 @@ public class Commands {
      *  anything not listed here just opens the general screen instead. */
     private static final java.util.Map<String, String> CATEGORY_FOR_COMMAND = java.util.Map.ofEntries(
         java.util.Map.entry("group", "Block Groups"),
-        java.util.Map.entry("blockhighlight", "Block Highlight"),
+        java.util.Map.entry("block", "Block Highlight"),
         java.util.Map.entry("wind", "Wind HUD"),
         java.util.Map.entry("hud", "HUD"),
         java.util.Map.entry("throttle", "Menu Throttle"),
@@ -173,7 +173,10 @@ public class Commands {
         // Block Highlight
         b(m, "blockhighlight.enabled",       () -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled,      v -> SBAdditionsConfig.INSTANCE.blockHighlightEnabled = v);
         i(m, "blockhighlight.scan_radius",   () -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius,   v -> SBAdditionsConfig.INSTANCE.blockHighlightScanRadius = v);
-        b(m, "blockhighlight.unlimited_scan_radius", () -> SBAdditionsConfig.INSTANCE.blockHighlightUnlimitedScanRadius, v -> SBAdditionsConfig.INSTANCE.blockHighlightUnlimitedScanRadius = v);
+        b(m, "blockhighlight.square_radius", () -> SBAdditionsConfig.INSTANCE.blockHighlightSquareRadius, v -> SBAdditionsConfig.INSTANCE.blockHighlightSquareRadius = v);
+        b(m, "blockhighlight.global_mode",   () -> SBAdditionsConfig.INSTANCE.blockHighlightGlobalMode,   v -> SBAdditionsConfig.INSTANCE.blockHighlightGlobalMode = v);
+        b(m, "blockhighlight.flat_color",    () -> SBAdditionsConfig.INSTANCE.blockHighlightFlatColor,    v -> SBAdditionsConfig.INSTANCE.blockHighlightFlatColor = v);
+        i(m, "blockhighlight.emissive_level", () -> SBAdditionsConfig.INSTANCE.blockHighlightEmissiveLevel, v -> SBAdditionsConfig.INSTANCE.blockHighlightEmissiveLevel = Math.max(0, Math.min(15, v)));
         b(m, "blockhighlight.respect_block_shape", () -> SBAdditionsConfig.INSTANCE.blockHighlightRespectBlockShape, v -> SBAdditionsConfig.INSTANCE.blockHighlightRespectBlockShape = v);
         i(m, "blockhighlight.scan_interval", () -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval, v -> SBAdditionsConfig.INSTANCE.blockHighlightScanInterval = Math.max(1, v));
         i(m, "blockhighlight.color_r",       () -> SBAdditionsConfig.INSTANCE.blockHighlightColorR,       v -> SBAdditionsConfig.INSTANCE.blockHighlightColorR = v);
@@ -183,6 +186,7 @@ public class Commands {
         b(m, "blockhighlight.remove_mined",  () -> SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks, v -> SBAdditionsConfig.INSTANCE.blockHighlightRemoveMinedBlocks = v);
         b(m, "blockhighlight.tint_mode",     () -> SBAdditionsConfig.INSTANCE.blockHighlightTintMode,          v -> SBAdditionsConfig.INSTANCE.blockHighlightTintMode = v);
         b(m, "blockhighlight.mesh_mode",     () -> SBAdditionsConfig.INSTANCE.blockHighlightMeshMode,          v -> SBAdditionsConfig.INSTANCE.blockHighlightMeshMode = v);
+        b(m, "blockhighlight.exact_match",   () -> SBAdditionsConfig.INSTANCE.blockHighlightExactMatch,       v -> SBAdditionsConfig.INSTANCE.blockHighlightExactMatch = v);
         b(m, "blockhighlight.view_cone_filter", () -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeFilter, v -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeFilter = v);
         d(m, "blockhighlight.view_cone_margin", () -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeMarginDegrees, v -> SBAdditionsConfig.INSTANCE.blockHighlightViewConeMarginDegrees = Math.max(0.0, Math.min(179.0, v)));
         b(m, "blockhighlight.border_striped",   () -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStriped,  v -> SBAdditionsConfig.INSTANCE.blockHighlightBorderStriped = v);
@@ -285,6 +289,7 @@ public class Commands {
         i(m, "creeperwarning.facing_ticks",        () -> SBAdditionsConfig.INSTANCE.creeperWarningFacingTicks,       v -> SBAdditionsConfig.INSTANCE.creeperWarningFacingTicks = Math.max(0, v));
         b(m, "creeperwarning.arrow",               () -> SBAdditionsConfig.INSTANCE.creeperWarningArrowEnabled,      v -> SBAdditionsConfig.INSTANCE.creeperWarningArrowEnabled = v);
         i(m, "creeperwarning.arrow_radius",        () -> SBAdditionsConfig.INSTANCE.creeperWarningArrowRadius,       v -> SBAdditionsConfig.INSTANCE.creeperWarningArrowRadius = v);
+        b(m, "creeperwarning.arrow_pitch_aware",   () -> SBAdditionsConfig.INSTANCE.creeperWarningArrowPitchAware,   v -> SBAdditionsConfig.INSTANCE.creeperWarningArrowPitchAware = v);
 
         // Angry Mob Warning
         b(m, "angrymob.enabled",             () -> SBAdditionsConfig.INSTANCE.angryMobWarningEnabled,             v -> SBAdditionsConfig.INSTANCE.angryMobWarningEnabled = v);
@@ -297,6 +302,7 @@ public class Commands {
         b(m, "angrymob.directional_sound",   () -> SBAdditionsConfig.INSTANCE.angryMobWarningDirectionalSound,    v -> SBAdditionsConfig.INSTANCE.angryMobWarningDirectionalSound = v);
         b(m, "angrymob.arrow",               () -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowEnabled,        v -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowEnabled = v);
         i(m, "angrymob.arrow_radius",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowRadius,         v -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowRadius = v);
+        b(m, "angrymob.arrow_pitch_aware",   () -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowPitchAware,     v -> SBAdditionsConfig.INSTANCE.angryMobWarningArrowPitchAware = v);
         d(m, "angrymob.facing_angle",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingAngleDegrees,  v -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingAngleDegrees = Math.max(0.0, Math.min(180.0, v)));
         i(m, "angrymob.facing_ticks",        () -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingTicks,         v -> SBAdditionsConfig.INSTANCE.angryMobWarningFacingTicks = Math.max(0, v));
         b(m, "angrymob.exclude_invisible",   () -> SBAdditionsConfig.INSTANCE.angryMobWarningExcludeInvisible,    v -> SBAdditionsConfig.INSTANCE.angryMobWarningExcludeInvisible = v);
@@ -318,6 +324,7 @@ public class Commands {
         b(m, "teleportguard.suppress_after_action", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressAfterAction, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressAfterAction = v);
         i(m, "teleportguard.suppress_window_ticks", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressWindowTicks, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressWindowTicks = v);
         i(m, "teleportguard.respawn_suppress_window_ticks", () -> SBAdditionsConfig.INSTANCE.teleportGuardRespawnSuppressWindowTicks, v -> SBAdditionsConfig.INSTANCE.teleportGuardRespawnSuppressWindowTicks = v);
+        i(m, "teleportguard.focus_suppress_window_ticks", () -> SBAdditionsConfig.INSTANCE.teleportGuardFocusSuppressWindowTicks, v -> SBAdditionsConfig.INSTANCE.teleportGuardFocusSuppressWindowTicks = v);
         b(m, "teleportguard.suppress_on_pad", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnPad, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnPad = v);
         b(m, "teleportguard.suppress_on_bedrock", () -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnBedrock, v -> SBAdditionsConfig.INSTANCE.teleportGuardSuppressOnBedrock = v);
         b(m, "teleportguard.warn_on_mining_island", () -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnMiningIsland, v -> SBAdditionsConfig.INSTANCE.teleportGuardWarnOnMiningIsland = v);
@@ -374,8 +381,20 @@ public class Commands {
         m.put(key, new CE(
             () -> String.valueOf(get.getAsInt()),
             raw -> {
-                try { set.accept(Integer.parseInt(raw.trim())); return null; }
-                catch (NumberFormatException e) { return "Expected an integer, got: " + raw; }
+                String trimmed = raw.trim();
+                try { set.accept(Integer.parseInt(trimmed)); return null; }
+                catch (NumberFormatException decimalFailed) {
+                    // Alpha/color-byte fields (0-255) are commonly typed in hex ("FF" for opaque) —
+                    // accepted here as a fallback so that still works instead of silently failing to
+                    // update the value while looking like it should have (e.g. "FF" was rejected as
+                    // not a valid decimal integer, leaving the old value in place).
+                    try {
+                        set.accept(Integer.parseInt(trimmed.replaceFirst("^(?i)(#|0x)", ""), 16));
+                        return null;
+                    } catch (NumberFormatException hexFailed) {
+                        return "Expected an integer (decimal or hex, e.g. 255 or FF), got: " + raw;
+                    }
+                }
             }
         ));
     }
@@ -383,7 +402,13 @@ public class Commands {
     // ── command registration ──────────────────────────────────────────────────
 
     public static void init() {
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            var blockHighlightNode = blockListBranch("block", () -> SBAdditionsConfig.INSTANCE.blockHighlightBlocks, "Block Highlight block list",
+                "blockPattern [color] [outlineColor] [flatFlag] — registry ID, display name, or a Block Groups name; optional trailing color (name or hex) overrides the global Color, a SECOND trailing color additionally overrides the global Border Color, and a trailing flat/notexture (or noflat/texture) flag overrides the global Flat Color toggle, all just for that pattern. Or \"blockPattern [color] [flatFlag] outlineAnimated color1 color2 ...\" for an animated outline color cycle scoped to just that pattern instead of a single static outline color",
+                true)
+                .then(scopedConfigBranch("blockhighlight", "blockhighlight"))
+                .build();
+
             dispatcher.register(
                 ClientCommands.literal("ssbu")
                     .executes(ctx -> {
@@ -414,9 +439,7 @@ public class Commands {
                         "chainId tier0id:pattern:1 tier1id:pattern:ratioFromPrevTier ... — see /ssbu goal for how these are used"))
                     .then(blockListBranch("group",          () -> SBAdditionsConfig.INSTANCE.blockGroups,         "Block groups",
                         "name weight pattern1|pattern2|... — a named alias other block patterns can reference by name"))
-                    .then(blockListBranch("blockhighlight", () -> SBAdditionsConfig.INSTANCE.blockHighlightBlocks, "Block Highlight block list",
-                        "blockPattern [color] [outlineColor] — registry ID, display name, or a Block Groups name; optional trailing color (name or hex) overrides the global Color, and a SECOND trailing color additionally overrides the global Border Color, for that pattern")
-                        .then(scopedConfigBranch("blockhighlight", "blockhighlight")))
+                    .then(blockHighlightNode)
                     .then(blockListBranch("mob",             () -> SBAdditionsConfig.INSTANCE.mobHitboxPatterns,   "Mob Hitbox patterns (any entity type)",
                         "entityPattern [color] — type name, display name, or custom name substring; optional trailing color (name or hex) overrides the global Color/Alpha for that pattern")
                         .then(scopedConfigBranch("mob", "mob")))
@@ -479,8 +502,8 @@ public class Commands {
                                 + (cfg.devModeEnabled ? " — /ssbu debug is now available." : " — /ssbu debug is hidden again.")));
                             return 1;
                         }))
-            )
-        );
+            );
+        });
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
@@ -1241,15 +1264,141 @@ public class Commands {
             .then(scopedConfigBranch(name, name));
     }
 
+    /** Matches Block Highlight's own per-pattern "flat"/"noflat"/"notexture"/"texture" keyword — see
+     *  BlockHighlight's buildPatterns. Shared with the "set outlined" bulk command below so it stays
+     *  in sync with the actual parser it's feeding tokens for. */
+    private static boolean isFlatKeyword(String tok) {
+        String l = tok.toLowerCase();
+        return l.equals("flat") || l.equals("notexture") || l.equals("noflat") || l.equals("texture");
+    }
+
+    /** Matches Block Highlight's own per-pattern "exact"/"substring"/"contains" keyword — see
+     *  BlockHighlight's buildPatterns. Shared with the "set outlined" bulk command below so it stays
+     *  in sync with the actual parser it's feeding tokens for. */
+    private static boolean isMatchModeKeyword(String tok) {
+        String l = tok.toLowerCase();
+        return l.equals("exact") || l.equals("substring") || l.equals("contains");
+    }
+
+    /** Matches Block Highlight's own per-pattern "glow0".."glow15" Emissive Level keyword — see
+     *  BlockHighlight's buildPatterns/parseGlowKeyword. Shared with the "set outlined" bulk command
+     *  below so it stays in sync with the actual parser it's feeding tokens for. */
+    private static boolean isGlowKeyword(String tok) {
+        String l = tok.toLowerCase();
+        if (!l.startsWith("glow") || l.length() <= 4) return false;
+        try {
+            int level = Integer.parseInt(l.substring(4));
+            return level >= 0 && level <= 15;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** Matches Block Highlight's own per-pattern "nooutline"/"noborder" keyword — see
+     *  BlockHighlight's buildPatterns. Shared with the "set outlined" bulk command below so it stays
+     *  in sync with the actual parser it's feeding tokens for. */
+    private static boolean isNoOutlineKeyword(String tok) {
+        String l = tok.toLowerCase();
+        return l.equals("nooutline") || l.equals("noborder");
+    }
+
+    /** Parses trailing keyword flags (flat/noflat, exact/substring, glow0-glow15, nooutline/
+     *  noborder) starting at {@code fromIndex} in {@code tokens} — shared by the one-at-a-time
+     *  "add color"/"add outlined" commands so they accept the same optional trailing
+     *  flags the bulk "set outlined" parser and bare "add <full line>" already understand, instead
+     *  of rejecting any extra token as "too many arguments." Returns the flags as a single string
+     *  with a leading space per token (ready to append directly to an entry), or null (after
+     *  sending an error via {@code ctx}) if any token isn't a recognized flag keyword. */
+    private static String parseTrailingFlagsOrError(String[] tokens, int fromIndex,
+            com.mojang.brigadier.context.CommandContext<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> ctx, String label) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = fromIndex; i < tokens.length; i++) {
+            String t = tokens[i];
+            if (t.isBlank()) continue;
+            if (!(isFlatKeyword(t) || isMatchModeKeyword(t) || isGlowKeyword(t) || isNoOutlineKeyword(t))) {
+                ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + t
+                    + "\" isn't a recognized flag (flat/noflat, exact/substring, glow0-glow15, nooutline/noborder)."));
+                return null;
+            }
+            sb.append(' ').append(t);
+        }
+        return sb.toString();
+    }
+
+    /** The full per-pattern grammar parser — "pattern [fillColor [outlineColor]] [flatFlag]
+     *  [matchFlag] [glowFlag] [nooutlineFlag]" or "pattern [fillColor] [flags...] outlineAnimated
+     *  color1 color2 ..." per entry, groups consecutive tokens belonging to the SAME pattern
+     *  together (so a trailing color/flag lands on the entry it modifies instead of becoming its
+     *  own dangling, meaningless entry) — extracted from what was originally "set outlined"'s own
+     *  parser so it can ALSO back bare "set"/"set list" for lists that opt into the full grammar
+     *  (richSet, see blockListBranch), instead of leaving those on a naive whitespace split that
+     *  silently destroys any multi-token entry. Used unconditionally by "set outlined" regardless
+     *  of richSet, since typing that literal is already an explicit request for the full grammar. */
+    private static List<String> parseSmartBulkEntries(String[] tokens) {
+        List<String> list = new java.util.ArrayList<>();
+        int i = 0;
+        while (i < tokens.length) {
+            String pattern = tokens[i];
+            if (pattern.isBlank()) { i++; continue; }
+            i++;
+            StringBuilder entry = new StringBuilder(pattern);
+
+            String fillTok = null;
+            if (i < tokens.length && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i], 255) != null) {
+                fillTok = tokens[i]; i++;
+                entry.append(' ').append(fillTok);
+            }
+
+            List<String> flagToks = new java.util.ArrayList<>();
+            while (i < tokens.length && (isFlatKeyword(tokens[i]) || isMatchModeKeyword(tokens[i]) || isGlowKeyword(tokens[i]) || isNoOutlineKeyword(tokens[i]))) {
+                flagToks.add(tokens[i]); i++;
+            }
+
+            if (i < tokens.length && tokens[i].equalsIgnoreCase("outlineAnimated")) {
+                i++;
+                for (String f : flagToks) entry.append(' ').append(f);
+                entry.append(" outlineAnimated");
+                while (i < tokens.length && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i], 255) != null) {
+                    entry.append(' ').append(tokens[i]); i++;
+                }
+            } else {
+                i -= flagToks.size();
+                if (fillTok != null && i < tokens.length
+                        && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i], 255) != null) {
+                    entry.append(' ').append(tokens[i]); i++;
+                }
+                while (i < tokens.length && (isFlatKeyword(tokens[i]) || isMatchModeKeyword(tokens[i]) || isGlowKeyword(tokens[i]) || isNoOutlineKeyword(tokens[i]))) {
+                    entry.append(' ').append(tokens[i]); i++;
+                }
+            }
+            list.add(entry.toString());
+        }
+        return list;
+    }
+
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
             String name, java.util.function.Supplier<List<String>> listGetter, String label) {
-        return blockListBranch(name, listGetter, label, null);
+        return blockListBranch(name, listGetter, label, null, false);
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
             net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
             String name, java.util.function.Supplier<List<String>> listGetter, String label, String formatHint) {
+        return blockListBranch(name, listGetter, label, formatHint, false);
+    }
+
+    /** @param richSet When true, bare "set <patterns>"/"set list <patterns>" use the same full
+     *  per-pattern grammar parser as "set outlined" (see parseSmartBulkEntries) instead of a naive
+     *  whitespace split — so a multi-token entry (pattern + color + flags) doesn't get shredded
+     *  into meaningless separate list entries just because the user reached for plain "set"
+     *  instead of remembering to type "set outlined". Only Block Highlight opts into this (its own
+     *  entries can legitimately be multi-token); every other list reusing this shared branch keeps
+     *  the naive split, since a plain multi-pattern list (e.g. "diamond_ore stone iron_ore") could
+     *  otherwise get mis-grouped if any entry happened to share a name with a recognized color. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<
+            net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> blockListBranch(
+            String name, java.util.function.Supplier<List<String>> listGetter, String label, String formatHint, boolean richSet) {
 
         return ClientCommands.literal(name)
             .executes(ctx -> {
@@ -1291,20 +1440,25 @@ public class Commands {
                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + pattern));
                         return 1;
                     }))
-                // "add color mithril gold" — same as bare "add", spelled out explicitly so it reads
-                // clearly alongside "add outlined" below, and validates that the color token
-                // actually parses as a color before adding anything.
+                // "add color mithril gold [flags...]" — same as bare "add", spelled out explicitly
+                // so it reads clearly alongside "add outlined" below, and validates that the color
+                // token actually parses as a color before adding anything. Trailing flags (flat/
+                // noflat, exact/substring, glow0-glow15, nooutline/noborder) are optional and, if
+                // present, are validated and appended the same way "set outlined"'s bulk parser does.
                 .then(ClientCommands.literal("color")
                     .then(ClientCommands.argument("pattern", StringArgumentType.string())
-                        .then(ClientCommands.argument("color", StringArgumentType.string())
+                        .then(ClientCommands.argument("colorAndFlags", StringArgumentType.greedyString())
                             .executes(ctx -> {
                                 String pattern = StringArgumentType.getString(ctx, "pattern").trim();
-                                String colorTok = StringArgumentType.getString(ctx, "color").trim();
+                                String[] rest = StringArgumentType.getString(ctx, "colorAndFlags").trim().split("\\s+");
+                                String colorTok = rest[0];
                                 if (com.example.sbadditions.EspColor.parseColorTokenARGB(colorTok, 255) == null) {
                                     ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + colorTok + "\" isn't a valid color (name or hex)."));
                                     return 0;
                                 }
-                                String entry = pattern + " " + colorTok;
+                                String flags = parseTrailingFlagsOrError(rest, 1, ctx, label);
+                                if (flags == null) return 0;
+                                String entry = pattern + " " + colorTok + flags;
                                 List<String> list = listGetter.get();
                                 if (list.contains(entry)) {
                                     ctx.getSource().sendFeedback(Component.literal("[" + label + "] Already contains: " + entry));
@@ -1315,16 +1469,18 @@ public class Commands {
                                 ctx.getSource().sendFeedback(Component.literal("[" + label + "] Added: " + entry));
                                 return 1;
                             }))))
-                // "add outlined mithril gold black" — pattern + fill color + outline color, one
-                // entry at a time (see "set outlined" above for the bulk version).
+                // "add outlined mithril gold black [flags...]" — pattern + fill color + outline
+                // color, one entry at a time (see "set outlined" above for the bulk version).
+                // Trailing flags optional, same as "add color" above.
                 .then(ClientCommands.literal("outlined")
                     .then(ClientCommands.argument("pattern", StringArgumentType.string())
                         .then(ClientCommands.argument("fillColor", StringArgumentType.string())
-                            .then(ClientCommands.argument("outlineColor", StringArgumentType.string())
+                            .then(ClientCommands.argument("outlineColorAndFlags", StringArgumentType.greedyString())
                                 .executes(ctx -> {
                                     String pattern = StringArgumentType.getString(ctx, "pattern").trim();
                                     String fillTok = StringArgumentType.getString(ctx, "fillColor").trim();
-                                    String outlineTok = StringArgumentType.getString(ctx, "outlineColor").trim();
+                                    String[] rest = StringArgumentType.getString(ctx, "outlineColorAndFlags").trim().split("\\s+");
+                                    String outlineTok = rest[0];
                                     if (com.example.sbadditions.EspColor.parseColorTokenARGB(fillTok, 255) == null) {
                                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + fillTok + "\" isn't a valid color (name or hex)."));
                                         return 0;
@@ -1333,7 +1489,9 @@ public class Commands {
                                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] \"" + outlineTok + "\" isn't a valid color (name or hex)."));
                                         return 0;
                                     }
-                                    String entry = pattern + " " + fillTok + " " + outlineTok;
+                                    String flags = parseTrailingFlagsOrError(rest, 1, ctx, label);
+                                    if (flags == null) return 0;
+                                    String entry = pattern + " " + fillTok + " " + outlineTok + flags;
                                     List<String> list = listGetter.get();
                                     if (list.contains(entry)) {
                                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] Already contains: " + entry));
@@ -1358,51 +1516,71 @@ public class Commands {
                         return 0;
                     })))
             .then(ClientCommands.literal("set")
-                // Bare "set <patterns>" — plain whitespace-split list, no colors. Kept as the
-                // catch-all fallback alongside the two explicit modes below, which only kick in
+                // Bare "set <patterns>" — for richSet lists (Block Highlight), uses the same full
+                // grammar parser as "set outlined" (see parseSmartBulkEntries), so typing plain
+                // "set" instead of remembering "set outlined" doesn't shred a multi-token entry
+                // (pattern + color + flags) into meaningless separate list entries. Every other
+                // list keeps a plain whitespace-split (no colors, one pattern per token) — kept as
+                // the catch-all fallback alongside the two explicit modes below, which only kick in
                 // when the very next word is literally "list" or "color".
                 .then(ClientCommands.argument("patterns", StringArgumentType.greedyString())
                     .executes(ctx -> {
                         String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
                         List<String> list = listGetter.get();
                         list.clear();
-                        for (String t : tokens) if (!t.isBlank()) list.add(t);
+                        if (richSet) {
+                            list.addAll(parseSmartBulkEntries(tokens));
+                        } else {
+                            for (String t : tokens) if (!t.isBlank()) list.add(t);
+                        }
                         SBAdditionsConfig.save();
                         ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                         return 1;
                     }))
-                // "set list a b c" — same plain-token replace as bare "set", spelled out explicitly
-                // so it reads clearly alongside "set color" below.
+                // "set list a b c" — same behavior as bare "set" above (richSet-aware), spelled out
+                // explicitly so it reads clearly alongside "set color" below.
                 .then(ClientCommands.literal("list")
                     .then(ClientCommands.argument("patterns", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "patterns").trim().split("\\s+");
                             List<String> list = listGetter.get();
                             list.clear();
-                            for (String t : tokens) if (!t.isBlank()) list.add(t);
+                            if (richSet) {
+                                list.addAll(parseSmartBulkEntries(tokens));
+                            } else {
+                                for (String t : tokens) if (!t.isBlank()) list.add(t);
+                            }
                             SBAdditionsConfig.save();
                             ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
                         })))
                 // "set color mithril gold prismarine 00ffff" — alternating pattern/color pairs,
                 // replacing the whole list with entries in the same "pattern color" format `add`
-                // already accepts on a single line — a bulk version of that.
+                // already accepts on a single line — a bulk version of that. For richSet lists
+                // (Block Highlight), routes through the same full grammar parser as bare "set"/
+                // "set outlined" (see parseSmartBulkEntries) instead of the plain pair-matching
+                // below, so a trailing flag ("noflat", "glow15", ...) lands on the pattern it
+                // modifies instead of becoming its own dangling entry.
                 .then(ClientCommands.literal("color")
                     .then(ClientCommands.argument("pairs", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "pairs").trim().split("\\s+");
                             List<String> list = listGetter.get();
                             list.clear();
-                            int i = 0;
-                            while (i < tokens.length) {
-                                String pattern = tokens[i];
-                                if (pattern.isBlank()) { i++; continue; }
-                                if (i + 1 < tokens.length && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 1], 255) != null) {
-                                    list.add(pattern + " " + tokens[i + 1]);
-                                    i += 2;
-                                } else {
-                                    list.add(pattern); // dangling/unrecognized color token — keep the pattern, no color
-                                    i += 1;
+                            if (richSet) {
+                                list.addAll(parseSmartBulkEntries(tokens));
+                            } else {
+                                int i = 0;
+                                while (i < tokens.length) {
+                                    String pattern = tokens[i];
+                                    if (pattern.isBlank()) { i++; continue; }
+                                    if (i + 1 < tokens.length && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 1], 255) != null) {
+                                        list.add(pattern + " " + tokens[i + 1]);
+                                        i += 2;
+                                    } else {
+                                        list.add(pattern); // dangling/unrecognized color token — keep the pattern, no color
+                                        i += 1;
+                                    }
                                 }
                             }
                             SBAdditionsConfig.save();
@@ -1411,36 +1589,22 @@ public class Commands {
                         })))
                 // "set outlined mithril gold ff00ff prismarine 00ffff 000000" — pattern/fill/outline
                 // triples, replacing the whole list with entries in the same "pattern fillColor
-                // outlineColor" format `add` already accepts on a single line (see BlockHighlight's
-                // buildPatterns) — a bulk version of that. Shared here (not written per-feature) so
-                // it's available on every list this same "set" branch already covers, the same as
-                // "list"/"color" above — most lists' own matching logic just ignores the extra
-                // trailing token(s) if that feature has no outline concept of its own.
+                // outlineColor [flatFlag]" / "pattern fillColor [flatFlag] outlineAnimated c1 c2 ..."
+                // format `add` already accepts on a single line (see BlockHighlight's buildPatterns)
+                // — a bulk version of that, understanding the full per-pattern grammar (flat/noflat,
+                // exact/substring, glow0-glow15, outlineAnimated) so those keywords land on the SAME
+                // entry as the pattern they modify instead of getting split into their own dangling
+                // (and meaningless) entries. Shared here (not written per-feature) so it's available
+                // on every list this same "set" branch already covers — most lists' own matching
+                // logic just ignores the extra trailing token(s) if that feature has no outline
+                // concept of its own.
                 .then(ClientCommands.literal("outlined")
                     .then(ClientCommands.argument("triples", StringArgumentType.greedyString())
                         .executes(ctx -> {
                             String[] tokens = StringArgumentType.getString(ctx, "triples").trim().split("\\s+");
                             List<String> list = listGetter.get();
                             list.clear();
-                            int i = 0;
-                            while (i < tokens.length) {
-                                String pattern = tokens[i];
-                                if (pattern.isBlank()) { i++; continue; }
-                                boolean hasFill = i + 1 < tokens.length
-                                    && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 1], 255) != null;
-                                boolean hasOutline = hasFill && i + 2 < tokens.length
-                                    && com.example.sbadditions.EspColor.parseColorTokenARGB(tokens[i + 2], 255) != null;
-                                if (hasOutline) {
-                                    list.add(pattern + " " + tokens[i + 1] + " " + tokens[i + 2]);
-                                    i += 3;
-                                } else if (hasFill) {
-                                    list.add(pattern + " " + tokens[i + 1]);
-                                    i += 2;
-                                } else {
-                                    list.add(pattern); // dangling/unrecognized color token(s) — keep just the pattern
-                                    i += 1;
-                                }
-                            }
+                            list.addAll(parseSmartBulkEntries(tokens));
                             SBAdditionsConfig.save();
                             ctx.getSource().sendFeedback(Component.literal("[" + label + "] Set to: " + list));
                             return 1;
