@@ -149,7 +149,7 @@ public class AngryMobWarning {
             int g = (int) Math.round(ng + (fg - ng) * distFraction);
             int b = (int) Math.round(nb + (fb - nb) * distFraction);
             int color = 0xFF000000 | (r << 16) | (g << 8) | b;
-            DirectionArrow.draw(ctx, mc, entity, radius, color);
+            DirectionArrow.draw(ctx, mc, entity, radius, color, cfg.angryMobWarningArrowPitchAware);
         }
     }
 }

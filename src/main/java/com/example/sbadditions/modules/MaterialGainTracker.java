@@ -196,11 +196,13 @@ public class MaterialGainTracker {
      *  what looks like a real (if implausible) gain. Returns true if the gain was rejected. */
     private static boolean rejectImplausible(double gain, String key) {
         if (gain <= MAX_PLAUSIBLE_TICK_GAIN) return false;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player != null)
-            mc.player.sendMessage(net.minecraft.text.Text.literal(
-                "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
-                + " (likely a scan glitch, not a real gain)."), false);
+        if (SBAdditionsConfig.INSTANCE.devModeEnabled) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.player != null)
+                mc.player.sendMessage(net.minecraft.text.Text.literal(
+                    "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
+                    + " (likely a scan glitch, not a real gain)."), false);
+        }
         return true;
     }
 

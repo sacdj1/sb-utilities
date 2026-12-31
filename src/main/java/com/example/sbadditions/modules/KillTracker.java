@@ -21,6 +21,12 @@ import java.util.UUID;
  * of an active kill goal (parsed fresh from {@code cfg.statGoals} on every attack) — it doesn't
  * track kills of anything you haven't set a goal for.
  * <p>
+ * A pattern may itself be a {@code +}-separated OR-list (e.g. {@code kill_zombie+skeleton}) — Brigadier's
+ * word-argument parser only allows letters/digits/{@code _-.+}, so {@code +} stands in for "or" the
+ * same way {@code _} stands in for a space. One kill can credit MULTIPLE active goals at once if it
+ * matches more than one of them (e.g. a zombie villager death credits both a {@code kill_zombie}
+ * goal and a separate {@code kill_zombie_villager} goal, since "zombie villager" contains "zombie").
+ * <p>
  * Kill attribution is a heuristic, not a guarantee: SkyBlock's combat is server-authoritative and
  * doesn't expose a clean "you got the credited kill" signal to the client. An entity counts as
  * killed by you if it goes fully dead ({@link LivingEntity#isDead()}) within {@link
@@ -42,7 +48,7 @@ public class KillTracker {
     public static void init() {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (!(world instanceof net.minecraft.client.world.ClientWorld clientWorld)) return ActionResult.PASS;
-            if (matchingKey(entity, clientWorld) != null) recentlyAttacked.put(entity.getUuid(), tickCounter);
+            if (!matchingKeys(entity, clientWorld).isEmpty()) recentlyAttacked.put(entity.getUuid(), tickCounter);
             return ActionResult.PASS;
         });
 
@@ -62,27 +68,27 @@ public class KillTracker {
                 if (entity == null) continue; // not found this tick (chunk edge, etc.) — still within window, keep waiting
                 if (!(entity instanceof LivingEntity living)) { it.remove(); continue; }
                 if (living.isDead() || living.getHealth() <= 0f) {
-                    String key = matchingKey(entity, mc.world);
-                    if (key != null) recordKill(key);
+                    for (String key : matchingKeys(entity, mc.world)) recordKill(key);
                     it.remove();
                 }
             }
         });
     }
 
-    /** Which active "kill_" stat goal (if any) this entity matches — its type name, display name,
-     *  custom name, or a nearby entity's custom name (same fallback Mob Hitbox uses — SkyBlock mobs
-     *  often carry their visible name on a separate invisible ArmorStand) containing the goal's mob
-     *  pattern. Returns the full stat key (e.g. "kill_zombie"), not just the pattern, since that's
-     *  what statCounters is actually keyed by. */
-    private static String matchingKey(Entity entity, net.minecraft.client.world.ClientWorld world) {
+    /** Every active "kill_" stat goal this entity matches — its type name, display name, custom
+     *  name, or a nearby entity's custom name (same fallback Mob Hitbox uses — SkyBlock mobs often
+     *  carry their visible name on a separate invisible ArmorStand) containing at least one of the
+     *  goal's {@code +}-separated mob patterns. Returns full stat keys (e.g. "kill_zombie"), not
+     *  just the pattern, since that's what statCounters is actually keyed by — one kill can appear
+     *  in more than one goal's list if it matches several at once. */
+    private static List<String> matchingKeys(Entity entity, net.minecraft.client.world.ClientWorld world) {
         List<String> keys = new java.util.ArrayList<>();
         for (String raw : SBAdditionsConfig.INSTANCE.statGoals) {
             if (raw == null || raw.isBlank()) continue;
             String key = raw.trim().split("\\s+")[0].toLowerCase();
             if (key.startsWith(KEY_PREFIX) && key.length() > KEY_PREFIX.length()) keys.add(key);
         }
-        if (keys.isEmpty()) return null;
+        if (keys.isEmpty()) return List.of();
 
         String typeName    = stripCodes(entity.getType().getName().getString()).toLowerCase();
         String displayName = stripCodes(entity.getDisplayName().getString()).toLowerCase();
@@ -99,12 +105,19 @@ public class KillTracker {
             break;
         }
 
+        List<String> matched = new java.util.ArrayList<>();
         for (String key : keys) {
-            String pattern = key.substring(KEY_PREFIX.length()).replace('_', ' ');
-            if (typeName.contains(pattern) || displayName.contains(pattern)
-                    || customName.contains(pattern) || nearbyName.contains(pattern)) return key;
+            for (String alt : key.substring(KEY_PREFIX.length()).split("\\+")) {
+                String pattern = alt.replace('_', ' ');
+                if (pattern.isBlank()) continue;
+                if (typeName.contains(pattern) || displayName.contains(pattern)
+                        || customName.contains(pattern) || nearbyName.contains(pattern)) {
+                    matched.add(key);
+                    break;
+                }
+            }
         }
-        return null;
+        return matched;
     }
 
     private static void recordKill(String statKey) {

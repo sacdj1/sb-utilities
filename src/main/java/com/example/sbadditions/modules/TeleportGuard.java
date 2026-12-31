@@ -103,6 +103,26 @@ public class TeleportGuard {
     private static int lastPadTick = -100000;
     private static boolean wasOnPadLastTick = false;
 
+    // Alt-tabbing away and back can desync the client's predicted position enough that the server
+    // sends a correcting reposition packet — not a staff check, just ordinary movement-prediction
+    // drift accumulated while input was suspended. That correction isn't necessarily provoked the
+    // INSTANT focus returns though: it's typically the first look/position update the client sends
+    // afterward (i.e. the first real mouse movement) that actually reveals the drift to the server,
+    // which can land a while after the OFF->ON transition itself depending on how quickly the player
+    // moves the mouse again. So this re-arms lastFocusRegainTick on every tick the mouse is still
+    // moving within teleportGuardFocusSuppressWindowTicks of regaining focus (not just once, at the
+    // transition) — covers "alt-tab back in, THEN move the mouse a moment later" without needing an
+    // unboundedly long flat window that would also swallow a genuine staff check that happens to land
+    // soon after an unrelated alt-tab.
+    private static int lastFocusRegainTick = -100000;
+    private static int focusRegainAnchorTick = -100000;
+    private static boolean wasWindowFocused = true;
+    private static double lastMouseX = -1, lastMouseY = -1;
+    // How long after the OFF->ON transition itself a first mouse movement still counts as "caused
+    // by tabbing back in" — bounded so this can't re-arm indefinitely just because the player is
+    // moving the mouse normally (which is true almost all the time during actual gameplay).
+    private static final int FOCUS_MOUSE_DETECT_TICKS = 40; // 2s
+
     // Set at the end of every successful suppression above, regardless of which specific reason
     // matched — lets a burst of RELATED follow-up repositions chain off whichever one fired first,
     // without needing every individual check (pad, action, ...) to separately race against it. This
@@ -228,6 +248,10 @@ public class TeleportGuard {
             lastSuppressedTick = tickCounter;
             return; // recently stepped onto a teleport pad (or bedrock, if enabled) — not a staff check
         }
+        if (tickCounter - lastFocusRegainTick <= cfg.teleportGuardFocusSuppressWindowTicks) {
+            lastSuppressedTick = tickCounter;
+            return; // just alt-tabbed back in — likely a movement-desync correction, not a staff check
+        }
 
         boolean alreadyPaused = pauseTicksRemaining > 0;
         pauseTicksRemaining = Math.max(1, cfg.teleportGuardPauseTicks);
@@ -276,6 +300,27 @@ public class TeleportGuard {
         boolean loadingScreenNow = mc.currentScreen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
         if (wasLoadingScreenLastTick && !loadingScreenNow) lastLevelLoadTick = tickCounter;
         wasLoadingScreenLastTick = loadingScreenNow;
+
+        boolean windowFocusedNow = mc.isWindowFocused();
+        if (windowFocusedNow && !wasWindowFocused) {
+            lastFocusRegainTick = tickCounter;
+            focusRegainAnchorTick = tickCounter;
+            lastMouseX = mc.mouse.getX();
+            lastMouseY = mc.mouse.getY();
+        }
+        wasWindowFocused = windowFocusedNow;
+
+        // The desync-revealing correction is usually provoked by the player actually moving the
+        // mouse again after tabbing back in, not the focus event itself — re-arming here (bounded to
+        // FOCUS_MOUSE_DETECT_TICKS after the transition, not indefinitely) slides the suppression
+        // window out to cover a correction that lands after that first movement instead of missing
+        // it because it arrived later than a fixed window from the moment focus returned.
+        if (windowFocusedNow && tickCounter - focusRegainAnchorTick <= FOCUS_MOUSE_DETECT_TICKS) {
+            double mx = mc.mouse.getX(), my = mc.mouse.getY();
+            if (mx != lastMouseX || my != lastMouseY) lastFocusRegainTick = tickCounter;
+            lastMouseX = mx;
+            lastMouseY = my;
+        }
 
         SBAdditionsConfig padCfg = SBAdditionsConfig.INSTANCE;
         if (mc.player != null && mc.world != null

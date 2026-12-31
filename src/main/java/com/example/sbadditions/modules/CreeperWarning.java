@@ -145,7 +145,7 @@ public class CreeperWarning {
 
         int radius = cfg.creeperWarningArrowRadius;
         for (Entity entity : snapshot) {
-            DirectionArrow.draw(ctx, mc, entity, radius, 0xFF33FF33); // green
+            DirectionArrow.draw(ctx, mc, entity, radius, 0xFF33FF33, cfg.creeperWarningArrowPitchAware); // green
         }
     }
 }

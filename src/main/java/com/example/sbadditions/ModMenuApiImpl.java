@@ -75,8 +75,8 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .build());
 
             general.addEntry(eb.startBooleanToggle(Text.literal("Scrollable Tooltips"), cfg.scrollableTooltipsEnabled)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("Lets the mouse wheel scroll a hovered item's tooltip when it has more\nlines than fit on screen, instead of the tooltip just running off the\nedge. Off by default since it changes what scrolling does while\nhovering an item."))
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Lets the mouse wheel scroll a hovered item's tooltip when it has more\nlines than fit on screen, instead of the tooltip just running off the\nedge. Only changes anything for tooltips that are actually too tall\nto fit — turn off if you'd rather the mouse wheel do something else\nwhile hovering an item."))
                 .setSaveConsumer(v -> cfg.scrollableTooltipsEnabled = v)
                 .build());
 
@@ -84,6 +84,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(false)
                 .setTooltip(Text.literal("Only matters if Scrollable Tooltips above is on. Default mode slides\nthe whole tooltip up so lines that ran off the bottom come into view —\nnothing is ever hidden. Turning this on switches to the old mode\ninstead: scrolling drops lines off the top one at a time."))
                 .setSaveConsumer(v -> cfg.scrollableTooltipsRemoveLines = v)
+                .build());
+
+            general.addEntry(eb.startBooleanToggle(Text.literal("Center Crosshair"), cfg.centerCrosshairEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Vanilla positions the crosshair using integer math, which truncates\naway the fractional half-pixel that would put it at the screen's true\nmathematical center — small but visible, and shifts with window\nsize/GUI scale. This redraws it at the exact true center instead."))
+                .setSaveConsumer(v -> cfg.centerCrosshairEnabled = v)
                 .build());
 
             // ── Block Groups ──────────────────────────────────────────────────
@@ -111,25 +117,36 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(new ArrayList<>(Arrays.asList(
                     "stained_glass", "mithril", "minecraft:prismarine",
                     "minecraft:prismarine_bricks", "minecraft:cyan_terracotta", "minecraft:gray_wool")))
-                .setTooltip(Text.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name). Add a trailing color (name or hex, e.g. \"mithril gold\"\nor \"mithril #FFD700\") to override the global Color just for that\npattern. An 8-digit hex (\"mithril #FFD700A0\", RRGGBBAA) also overrides\nthe global Alpha just for that pattern — a plain 6-digit/named color\nstill just uses the global Alpha. Add a SECOND trailing color\n(\"mithril gold #000000\") to additionally override the global Border\nColor for that pattern too (\"Outlined\") — bulk-editable via /ssbu\nblockhighlight set outlined pattern1 fill1 outline1 pattern2 ..."))
+                .setTooltip(Text.literal("Block patterns to highlight (registry ID, display name, or a Block\nGroups name). Add a trailing color (name or hex, e.g. \"mithril gold\"\nor \"mithril #FFD700\") to override the global Color just for that\npattern. An 8-digit hex (\"mithril #FFD700A0\", RRGGBBAA) also overrides\nthe global Alpha just for that pattern — a plain 6-digit/named color\nstill just uses the global Alpha. Add a SECOND trailing color\n(\"mithril gold #000000\") to additionally override the global Border\nColor for that pattern too (\"Outlined\") — bulk-editable via /ssbu\nblock set outlined pattern1 fill1 outline1 pattern2 ...\nEach pattern can also end with flat/notexture or noflat/texture to\noverride the global Flat Color toggle just for it, mixed freely with\nevery other pattern's own choice (e.g. \"mithril gold #000000 flat\").\nReplace a single outline color with \"outlineAnimated color1 color2\n...\" (2+ colors) for a per-pattern animated outline cycle instead of\na static one — real-time animated in the normal overlay, a static\n(per-block) pick from the list in Mesh Mode, same as every other\nanimation here. Add \"exact\" or \"substring\"/\"contains\" to override the\nglobal Exact Match toggle just for that pattern. Add \"glow0\" through\n\"glow15\" to override the global Emissive Level just for that pattern\n(Mesh Mode only; also addable one at a time via /ssbu block add color\n<pattern> <color> glowN or /ssbu block add outlined <pattern> <fill>\n<outline> glowN). Add \"nooutline\"/\"noborder\" to force NO border for\njust that pattern, even while the global Border toggle is on for\neveryone else."))
                 .setSaveConsumer(v -> cfg.blockHighlightBlocks = new ArrayList<>(v))
                 .build());
 
             highlight.addEntry(eb.startIntSlider(Text.literal("Scan Radius"), cfg.blockHighlightScanRadius, 4, 64)
                 .setDefaultValue(24)
-                .setTooltip(Text.literal("How far around you to scan for matching blocks. Ignored while\nUnlimited Scan Radius below is on."))
+                .setTooltip(Text.literal("How far around you to scan for matching blocks. Ignored while\nGlobal Mode below is on."))
                 .setSaveConsumer(v -> cfg.blockHighlightScanRadius = v)
                 .build());
 
-            highlight.addEntry(eb.startBooleanToggle(Text.literal("Unlimited Scan Radius"), cfg.blockHighlightUnlimitedScanRadius)
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Square Radius"), cfg.blockHighlightSquareRadius)
                 .setDefaultValue(false)
-                .setTooltip(Text.literal("Uses your actual render/view distance as the scan radius instead of\nthe slider above, so nothing rendered can ever be outside the scan.\nThe scanned volume grows with the CUBE of the radius though — going\nfrom 24 to a high render distance can be roughly 100-500x more\npositions per scan, not proportional. Try it and judge for yourself;\nView Cone Filter and Mesh Mode both help, but this can still be a\ngenuine performance cliff at long render distances."))
-                .setSaveConsumer(v -> cfg.blockHighlightUnlimitedScanRadius = v)
+                .setTooltip(Text.literal("Off (default): the scan volume is a sphere — positions farther than\nScan Radius in straight-line distance are skipped, roughly half the\npositions of the equivalent cube. On restores the old cube-shaped\nscan (every position within Scan Radius on EACH axis, including the\ncorners well past the sphere's edge)."))
+                .setSaveConsumer(v -> cfg.blockHighlightSquareRadius = v)
+                .build());
+
+            // Unlimited Scan Radius removed — used render/view distance as the scan radius directly,
+            // and at a high render distance that's easily enough positions per scan (CUBE-scaling)
+            // to hang the client for real, not just a theoretical performance cliff. Global Mode
+            // below is the actual fix for "cover everything, don't limit by radius" — zero scan cost
+            // regardless of render distance, since there's no scan at all.
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Global Mode (No Scan)"), cfg.blockHighlightGlobalMode)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On by default: skips scanning/radius entirely — every loaded block\nwhose TYPE matches a Blocks pattern gets tinted, everywhere,\nregardless of distance, with no scan thread and no per-position\ntracking at all (the match is computed once per pattern-list change,\nnot per position/tick) — no measurable performance cost even\ncovering every matching block. Forces Mesh Mode on while active.\nBorder works here too (computed live per block from its neighbours\nrather than precomputed by a scan). Tradeoff: Scan Radius/Square\nRadius/View Cone Filter/Remove Mined Blocks all stop applying. Also\nno ANIMATION of any kind (RGB Mode, Color Cycle, Striped Border) —\nlike the rest of Mesh Mode, this is computed once and only changes\nwhen the pattern list itself changes, not per-frame; a true animated\ntexture (cycling frames, like a resource pack's own animated blocks)\nisn't implemented. Turn off to go back to the scan-radius system."))
+                .setSaveConsumer(v -> cfg.blockHighlightGlobalMode = v)
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Text.literal("Respect Block Shape"), cfg.blockHighlightRespectBlockShape)
                 .setDefaultValue(false)
-                .setTooltip(Text.literal("Follows the block's own actual collision shape instead of always\ndrawing a full 1x1x1 cube — a lever, hopper, bed, etc. highlights as\nits real thin/short/angled shape instead of a full block. Normal\noverlay only (fill + border); costs one extra world lookup per\nhighlighted block per frame there. Mesh Mode's FILL already always\nfollows the real shape regardless of this toggle (it tints the\nblock's own actual quads, whatever shape those are) — this toggle\ndoesn't currently change Mesh Mode's border, which still frames the\nfull face."))
+                .setTooltip(Text.literal("Follows the block's own actual collision shape instead of always\ndrawing a full 1x1x1 cube — a lever, hopper, bed, etc. highlights as\nits real thin/short/angled shape instead of a full block. Normal\noverlay only (fill + border); costs one extra world lookup per\nhighlighted block per frame there. Mesh Mode's FILL already always\nfollows the real shape regardless of this toggle (it tints the\nblock's own actual quads, whatever shape those are); Mesh Mode's\nBORDER instead just skips itself entirely for any non-full-cube\nblock (slab, stair, ...) rather than drawing a full-cube-shaped frame\nthat wouldn't match."))
                 .setSaveConsumer(v -> cfg.blockHighlightRespectBlockShape = v)
                 .build());
 
@@ -165,8 +182,20 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             highlight.addEntry(eb.startIntSlider(Text.literal("Alpha"), cfg.blockHighlightAlpha, 0, 255)
                 .setDefaultValue(90)
-                .setTooltip(Text.literal("Normal overlay: opacity of the flat fill. Mesh Mode: strength of the\ntint blended into the block's own rendered color (0 = no tint, 255 =\nfull flat color) — either way, higher means more of the highlight\ncolor and less of the original showing through."))
+                .setTooltip(Text.literal("Normal overlay: opacity of the flat fill. Mesh Mode (only while Flat\nColor below is off): strength of the tint blended into the block's\nown rendered color (0 = no tint, 255 = full flat color) — higher\nmeans more of the highlight color and less of the original showing\nthrough. Ignored by Mesh Mode's own fill while Flat Color is on\n(always full strength there); still controls the normal overlay and\nthe border either way."))
                 .setSaveConsumer(v -> cfg.blockHighlightAlpha = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Flat Color"), cfg.blockHighlightFlatColor)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On (default): Mesh Mode's fill replaces the block's own texture with\na flat solid color — reads like a real texture swap (\"resource-pack\nstyle\") rather than a tint. Off: blends the color toward the block's\nactual texture at Alpha's strength instead (0 = pure original\ntexture, 255 = fully flat — same math, just under your control via\nthe slider instead of always maxed). Computed live per-pixel at\nrender time either way, not baked into a separate texture, so this\ncosts nothing extra. Mesh Mode only; the normal overlay is unaffected."))
+                .setSaveConsumer(v -> cfg.blockHighlightFlatColor = v)
+                .build());
+
+            highlight.addEntry(eb.startIntSlider(Text.literal("Emissive Level"), cfg.blockHighlightEmissiveLevel, 0, 15)
+                .setDefaultValue(0)
+                .setTooltip(Text.literal("0 (default, off): no effect. 1-15: a real vanilla block-light level\nused as a MINIMUM brightness floor for the highlighted fill — the\nsame mechanism glowstone/sea lanterns use, so it never renders\ndarker than this regardless of the block's actual local lighting\n(dark cave, night, shadow, ...), but can still render brighter in\ndirect light. Per-pattern override: add \"glow0\" through \"glow15\" as\na trailing word on a Blocks entry to set just that pattern's level,\nindependent of this global default. Mesh Mode only."))
+                .setSaveConsumer(v -> cfg.blockHighlightEmissiveLevel = v)
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Text.literal("Remove Mined Blocks"), cfg.blockHighlightRemoveMinedBlocks)
@@ -182,9 +211,15 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Text.literal("Mesh Mode"), cfg.blockHighlightMeshMode)
-                .setDefaultValue(false)
-                .setTooltip(Text.literal("EXPERIMENTAL. Bakes the highlight directly into the chunk mesh\ninstead of drawing a separate overlay every frame — goes through\nSodium's own mesh build and culling like any other block face, which\nis what actually makes large scan radii feel real-time. Touches real\nterrain rendering (forces affected chunk sections to rebuild when the\nhighlighted set changes), so if anything looks wrong — missing\ngeometry, a chunk that won't update — turn this back off; the normal\noverlay above is unaffected and always available as a fallback."))
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Bakes the highlight directly into the chunk mesh instead of drawing\na separate overlay every frame — goes through Sodium's own mesh build\nand culling like any other block face, which is what actually makes\nlarge scan radii feel real-time. Touches real terrain rendering\n(forces affected chunk sections to rebuild when the highlighted set\nchanges), so if anything looks wrong — missing geometry, a chunk that\nwon't update — turn this back off; the normal overlay above is\nunaffected and always available as a fallback."))
                 .setSaveConsumer(v -> cfg.blockHighlightMeshMode = v)
+                .build());
+
+            highlight.addEntry(eb.startBooleanToggle(Text.literal("Exact Match"), cfg.blockHighlightExactMatch)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On (default): the full display name/registry id must match exactly,\nno partial matching — \"stone\" only matches Stone, not Cobblestone/\nSandstone/Stone Bricks/etc. Off: a pattern matches anywhere inside a\nblock's display name, and as a \"_pattern\" registry-id suffix — e.g.\n\"blue_stained_glass\" also matches Blue Stained Glass Pane."))
+                .setSaveConsumer(v -> cfg.blockHighlightExactMatch = v)
                 .build());
 
             highlight.addEntry(eb.startBooleanToggle(Text.literal("Border"), cfg.blockHighlightBorderEnabled)
@@ -387,6 +422,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.mobHitboxMaxRendered = Math.max(0, v))
                 .build());
 
+            mobHitbox.addEntry(eb.startBooleanToggle(Text.literal("Interpolate Position"), cfg.mobHitboxInterpolate)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Recenters each hitbox on the entity's own smoothly-interpolated\nposition every frame instead of a raw once-per-tick snapshot, so fast\nmovers don't visibly \"step\" between ticks — matches how vanilla\nrenders the entity's own model."))
+                .setSaveConsumer(v -> cfg.mobHitboxInterpolate = v)
+                .build());
+
             // ── Wind HUD ──────────────────────────────────────────────────────
             ConfigCategory wind = builder.getOrCreateCategory(Text.literal("Wind HUD"));
 
@@ -400,6 +441,36 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(true)
                 .setTooltip(Text.literal("Show directional arrows at screen edges for the wind compass."))
                 .setSaveConsumer(v -> cfg.windHudEnabled = v)
+                .build());
+
+            wind.addEntry(eb.startBooleanToggle(Text.literal("Aligned Dot: Show As Text"), cfg.windDotUseText)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("The small marker shown once you're already aligned with the wind (no\narrows needed). Off draws a plain square (default). On draws the Text\nfield below as a label instead."))
+                .setSaveConsumer(v -> cfg.windDotUseText = v)
+                .build());
+
+            wind.addEntry(eb.startTextField(Text.literal("Aligned Dot: Text"), cfg.windDotText)
+                .setDefaultValue("🞖")
+                .setTooltip(Text.literal("Only used when Aligned Dot: Show As Text above is on."))
+                .setSaveConsumer(v -> cfg.windDotText = v == null || v.isBlank() ? "🞖" : v)
+                .build());
+
+            wind.addEntry(eb.startFloatField(Text.literal("Aligned Dot: Text Scale"), cfg.windDotTextScale)
+                .setDefaultValue(1.0f)
+                .setTooltip(Text.literal("Only used when Aligned Dot: Show As Text above is on."))
+                .setSaveConsumer(v -> cfg.windDotTextScale = Math.max(0.25f, v))
+                .build());
+
+            wind.addEntry(eb.startIntSlider(Text.literal("Aligned Dot: Size"), cfg.windDotSize, 2, 20)
+                .setDefaultValue(4)
+                .setTooltip(Text.literal("Only used when Aligned Dot: Show As Text above is off (square size)."))
+                .setSaveConsumer(v -> cfg.windDotSize = v)
+                .build());
+
+            wind.addEntry(eb.startBooleanToggle(Text.literal("Aligned Dot: Match Crosshair Offset"), cfg.windDotMatchCrosshair)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Positions the aligned dot using the same sub-pixel-precise true\nscreen center as the Center Crosshair general setting, instead of\nthis HUD's own (slightly offset) position."))
+                .setSaveConsumer(v -> cfg.windDotMatchCrosshair = v)
                 .build());
 
             wind.addEntry(eb.startBooleanToggle(Text.literal("Auto-Aim"), cfg.windAutoAim)
@@ -527,6 +598,30 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(1.0f)
                 .setTooltip(Text.literal("Size multiplier for the Cooldown Timers HUD. 1.0 = normal size."))
                 .setSaveConsumer(v -> cfg.cooldownTimersHudScale = Math.max(0.25f, v))
+                .build());
+
+            hud.addEntry(eb.startBooleanToggle(Text.literal("Cooldown Icons HUD"), cfg.cooldownIconsHudEnabled)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Same wipe-overlay idea as Held Item HUD, but as a row of icons for\nEVERY item currently on cooldown across the whole hotbar (see Include\nInventory below to extend that to the rest of your inventory too) —\nnot just whatever's currently held. Drag it while HUD Edit Mode is on."))
+                .setSaveConsumer(v -> cfg.cooldownIconsHudEnabled = v)
+                .build());
+
+            hud.addEntry(eb.startBooleanToggle(Text.literal("Cooldown Icons HUD: Include Inventory"), cfg.cooldownIconsHudIncludeInventory)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Off scans only the hotbar (9 slots). On also scans the rest of your\ninventory for on-cooldown items."))
+                .setSaveConsumer(v -> cfg.cooldownIconsHudIncludeInventory = v)
+                .build());
+
+            hud.addEntry(eb.startBooleanToggle(Text.literal("Cooldown Icons HUD: Show Time"), cfg.cooldownIconsHudShowTime)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("Draws remaining seconds under each icon."))
+                .setSaveConsumer(v -> cfg.cooldownIconsHudShowTime = v)
+                .build());
+
+            hud.addEntry(eb.startFloatField(Text.literal("Cooldown Icons HUD Scale"), cfg.cooldownIconsHudScale)
+                .setDefaultValue(1.5f)
+                .setTooltip(Text.literal("Size multiplier for the Cooldown Icons HUD. 1.0 = native 16px item size."))
+                .setSaveConsumer(v -> cfg.cooldownIconsHudScale = Math.max(0.25f, v))
                 .build());
 
             hud.addEntry(eb.startColorField(Text.literal("Good Color"), cfg.hudColorGood)
@@ -754,6 +849,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(200)
                 .setTooltip(Text.literal("How long after health hits 0 a reposition still counts as self-\ntriggered — armed from the moment of death itself (SkyBlock's custom\ncombat system means that's the only reliable signal), not just an\nactual respawn packet, so this needs to span the whole death screen\n-> respawn -> world-load sequence, not just the last leg of it."))
                 .setSaveConsumer(v -> cfg.teleportGuardRespawnSuppressWindowTicks = v)
+                .build());
+
+            teleportGuard.addEntry(eb.startIntSlider(Text.literal("Focus-Regain Suppression Window (ticks)"), cfg.teleportGuardFocusSuppressWindowTicks, 1, 400)
+                .setDefaultValue(100)
+                .setTooltip(Text.literal("How long after alt-tabbing back into the game a reposition still\ncounts as self-triggered movement-desync correction, not a staff\ncheck. Also auto-extends for up to 2s past the alt-tab itself if you\nmove the mouse in that window — the correction is usually provoked\nby that first look movement, not the focus event alone, so a too-\ntight window here was still false-triggering on \"tab back in, then\nmove the mouse a moment later.\""))
+                .setSaveConsumer(v -> cfg.teleportGuardFocusSuppressWindowTicks = v)
                 .build());
 
             java.util.function.BiConsumer<String, String> teleportGuardDisableToggle = (label, key) ->
@@ -1043,7 +1144,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             creeperWarning.addEntry(eb.startBooleanToggle(Text.literal("Direction Arrow"), cfg.creeperWarningArrowEnabled)
                 .setDefaultValue(true)
-                .setTooltip(Text.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-matching creeper — accounts for looking\nup/down as well as left/right, not just a flat compass."))
+                .setTooltip(Text.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-matching creeper — see Pitch-Aware below for\nwhether it also accounts for looking up/down, not just left/right."))
                 .setSaveConsumer(v -> cfg.creeperWarningArrowEnabled = v)
                 .build());
 
@@ -1051,6 +1152,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(60)
                 .setTooltip(Text.literal("Distance in pixels from the center of the screen the arrows are\ndrawn at."))
                 .setSaveConsumer(v -> cfg.creeperWarningArrowRadius = v)
+                .build());
+
+            creeperWarning.addEntry(eb.startBooleanToggle(Text.literal("Direction Arrow Pitch-Aware"), cfg.creeperWarningArrowPitchAware)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On (default): the arrow tilts up/down for a creeper above/below\nyour eye level, not just left/right for one to the side. Off: a\nsimpler \"flat compass\" that only ever points left/right, ignoring\nheight entirely — easier to read at a glance, less precise."))
+                .setSaveConsumer(v -> cfg.creeperWarningArrowPitchAware = v)
                 .build());
 
             // ── Angry Mob Warning ────────────────────────────────────────────
@@ -1106,7 +1213,7 @@ public class ModMenuApiImpl implements ModMenuApi {
 
             angryMob.addEntry(eb.startBooleanToggle(Text.literal("Direction Arrow"), cfg.angryMobWarningArrowEnabled)
                 .setDefaultValue(true)
-                .setTooltip(Text.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-targeting mob — accounts for looking up/down\nas well as left/right, not just a flat compass."))
+                .setTooltip(Text.literal("Draws a small smoothly-rotating arrow around the crosshair pointing\ntoward every currently-targeting mob — see Pitch-Aware below for\nwhether it also accounts for looking up/down, not just left/right."))
                 .setSaveConsumer(v -> cfg.angryMobWarningArrowEnabled = v)
                 .build());
 
@@ -1114,6 +1221,12 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setDefaultValue(60)
                 .setTooltip(Text.literal("Distance in pixels from the center of the screen the arrows are\ndrawn at."))
                 .setSaveConsumer(v -> cfg.angryMobWarningArrowRadius = v)
+                .build());
+
+            angryMob.addEntry(eb.startBooleanToggle(Text.literal("Direction Arrow Pitch-Aware"), cfg.angryMobWarningArrowPitchAware)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On (default): the arrow tilts up/down for a mob above/below your\neye level, not just left/right for one to the side. Off: a simpler\n\"flat compass\" that only ever points left/right, ignoring height\nentirely — easier to read at a glance, less precise."))
+                .setSaveConsumer(v -> cfg.angryMobWarningArrowPitchAware = v)
                 .build());
 
             angryMob.addEntry(eb.startDoubleField(Text.literal("Facing Angle"), cfg.angryMobWarningFacingAngleDegrees)
@@ -1382,7 +1495,7 @@ public class ModMenuApiImpl implements ModMenuApi {
             ConfigCategory attackable = builder.getOrCreateCategory(Text.literal("Attackable Indicator"));
 
             attackable.addEntry(eb.startTextDescription(Text.literal(
-                "Never touches your aim or attack. Just draws a small triangle under the crosshair "
+                "Never touches your aim or attack. Just draws a small marker under the crosshair "
                 + "whenever whatever's under it right now is a live, attackable entity — the same one "
                 + "vanilla itself would swing at.")).build());
 
@@ -1391,8 +1504,39 @@ public class ModMenuApiImpl implements ModMenuApi {
                 .setSaveConsumer(v -> cfg.attackableIndicatorEnabled = v)
                 .build());
 
+            attackable.addEntry(eb.startBooleanToggle(Text.literal("[Debug] Show For Invisible Mobs"), cfg.attackableIndicatorShowInvisible)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Off by default: fully invisible entities never trigger the\nindicator, so it can't be used to detect invisible mobs/players that\nshouldn't be detectable at all. Charged creepers are always shown\nregardless — vanilla already reveals their glow outline while\ninvisible. Turn this on to go back to showing for every invisible\nattackable entity."))
+                .setSaveConsumer(v -> cfg.attackableIndicatorShowInvisible = v)
+                .build());
+
+            attackable.addEntry(eb.startBooleanToggle(Text.literal("Show As Text"), cfg.attackableIndicatorUseText)
+                .setDefaultValue(true)
+                .setTooltip(Text.literal("On (default) draws the Text field below as a label. Off draws the\nsmall triangle instead."))
+                .setSaveConsumer(v -> cfg.attackableIndicatorUseText = v)
+                .build());
+
+            attackable.addEntry(eb.startBooleanToggle(Text.literal("Match Crosshair Offset"), cfg.attackableIndicatorMatchCrosshair)
+                .setDefaultValue(false)
+                .setTooltip(Text.literal("Positions using the same sub-pixel-precise true screen center as the\nCenter Crosshair general setting, instead of the window's own\nalready-rounded center — keeps this exactly lined up with the\ncrosshair even at window sizes/GUI scales where plain integer\ncentering lands a pixel off."))
+                .setSaveConsumer(v -> cfg.attackableIndicatorMatchCrosshair = v)
+                .build());
+
+            attackable.addEntry(eb.startTextField(Text.literal("Text"), cfg.attackableIndicatorText)
+                .setDefaultValue("🞖")
+                .setTooltip(Text.literal("Only used when Show As Text above is on."))
+                .setSaveConsumer(v -> cfg.attackableIndicatorText = v == null || v.isBlank() ? "🞖" : v)
+                .build());
+
+            attackable.addEntry(eb.startFloatField(Text.literal("Text Scale"), cfg.attackableIndicatorTextScale)
+                .setDefaultValue(1.0f)
+                .setTooltip(Text.literal("Only used when Show As Text above is on. Size multiplier for\nthe text label."))
+                .setSaveConsumer(v -> cfg.attackableIndicatorTextScale = Math.max(0.25f, v))
+                .build());
+
             attackable.addEntry(eb.startIntSlider(Text.literal("Size"), cfg.attackableIndicatorSize, 2, 20)
                 .setDefaultValue(6)
+                .setTooltip(Text.literal("Only used when Show As Text above is off (triangle size)."))
                 .setSaveConsumer(v -> cfg.attackableIndicatorSize = v)
                 .build());
 

@@ -15,6 +15,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
@@ -31,8 +32,10 @@ import java.util.List;
 public class MobHitbox {
 
     // color is packed ARGB (alpha high byte) — either the global Color/Alpha, or a per-pattern
-    // override from a "pattern [color]" syntax entry (see matchedColor).
-    private record Target(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double distSq, int color) {}
+    // override from a "pattern [color]" syntax entry (see matchedColor). minX..maxZ are this
+    // tick's raw bounding box, used as-is when Interpolate Position is off; entity is kept around
+    // so onRender can instead recompute a smoothly-interpolated box every frame when it's on.
+    private record Target(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double distSq, int color, Entity entity) {}
 
     /** One Patterns entry: entity pattern + its resolved color (the global Color, or a per-pattern
      *  override from a "pattern [color]" syntax line — see EspColor.parseColorTokenARGB). */
@@ -129,7 +132,7 @@ public class MobHitbox {
                 if (matched) {
                     Box bb = entity.getBoundingBox();
                     int color = ep.color() != null ? ep.color() : defaultColor;
-                    found.add(new Target(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, distSq, color));
+                    found.add(new Target(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, distSq, color, entity));
                     break;
                 }
             }
@@ -165,6 +168,8 @@ public class MobHitbox {
         float lw = cfg.mobHitboxLineWidth;
         boolean fill = cfg.mobHitboxFillEnabled;
         int fillA = cfg.mobHitboxFillAlpha;
+        boolean interpolate = cfg.mobHitboxInterpolate;
+        float tickDelta = interpolate ? mc.getRenderTickCounter().getTickProgress(false) : 0f;
 
         for (Target t : snapshot) {
             // Per-target color already resolved in onTick (global Color/Alpha, or a per-pattern
@@ -173,12 +178,28 @@ public class MobHitbox {
             int color = t.color();
             int a = (color >>> 24) & 0xFF, r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
 
-            float x = (float) (t.minX() - cam.x);
-            float y = (float) (t.minY() - cam.y);
-            float z = (float) (t.minZ() - cam.z);
-            float w = (float) (t.maxX() - t.minX());
-            float h = (float) (t.maxY() - t.minY());
-            float d = (float) (t.maxZ() - t.minZ());
+            double minX = t.minX(), minY = t.minY(), minZ = t.minZ();
+            double maxX = t.maxX(), maxY = t.maxY(), maxZ = t.maxZ();
+
+            // Target's box is a snapshot from whichever tick last rescanned — recentering it on the
+            // entity's own interpolated (lastRenderX/Y/Z -> current) position every frame keeps fast
+            // movers from visibly "stepping" between ticks, same as vanilla's own model rendering.
+            Entity entity = t.entity();
+            if (interpolate && entity != null && !entity.isRemoved()) {
+                double dx = MathHelper.lerp(tickDelta, entity.lastRenderX, entity.getX()) - entity.getX();
+                double dy = MathHelper.lerp(tickDelta, entity.lastRenderY, entity.getY()) - entity.getY();
+                double dz = MathHelper.lerp(tickDelta, entity.lastRenderZ, entity.getZ()) - entity.getZ();
+                minX += dx; maxX += dx;
+                minY += dy; maxY += dy;
+                minZ += dz; maxZ += dz;
+            }
+
+            float x = (float) (minX - cam.x);
+            float y = (float) (minY - cam.y);
+            float z = (float) (minZ - cam.z);
+            float w = (float) (maxX - minX);
+            float h = (float) (maxY - minY);
+            float d = (float) (maxZ - minZ);
             if (fill) EspRenderer.boxFaces(buf, entry, x, y, z, w, h, d, r, g, b, fillA);
             EspRenderer.box(buf, entry, x, y, z, w, h, d, r, g, b, a, lw);
         }

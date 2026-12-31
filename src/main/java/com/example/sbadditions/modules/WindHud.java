@@ -126,7 +126,7 @@ public class WindHud {
         }
 
         if (darkGreen) {
-            ctx.fill(sw / 2 - 2, cy + 2, sw / 2 + 2, cy + 6, 0xFF2D7A27);
+            drawAlignedDot(ctx, mc, SBAdditionsConfig.INSTANCE, sw, sh, cy);
             return;
         }
 
@@ -141,6 +141,32 @@ public class WindHud {
             int x = sw - 14 + (int)(abs * 8);
             drawChevron(ctx, x - 8, cy, ARROW_SIZE, true, color);
             if (abs > 0.5f) drawChevron(ctx, x, cy, ARROW_SIZE, true, color);
+        }
+    }
+
+    /** The small marker shown once you're already aligned with the wind (no arrows needed) — a
+     *  plain filled square by default, same options as Attackable Indicator: optional text label,
+     *  size/scale, and an option to position it using the same sub-pixel-precise true screen center
+     *  CrosshairCenterMixin uses instead of this HUD's own cy (which is itself just sh/2 - 4). */
+    private static void drawAlignedDot(DrawContext ctx, MinecraftClient mc, SBAdditionsConfig cfg, int sw, int sh, int cy) {
+        int cx = sw / 2;
+        int dotY = cy + 4;
+        if (cfg.windDotMatchCrosshair) {
+            float scaleFactor = (float) mc.getWindow().getScaleFactor();
+            cx = Math.round((mc.getWindow().getFramebufferWidth() / scaleFactor) / 2f);
+            dotY = Math.round((mc.getWindow().getFramebufferHeight() / scaleFactor) / 2f);
+        }
+
+        if (cfg.windDotUseText) {
+            float scale = cfg.windDotTextScale <= 0 ? 1.0f : cfg.windDotTextScale;
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(cx, dotY);
+            ctx.getMatrices().scale(scale);
+            ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.literal(cfg.windDotText), 0, 0, 0xFF2D7A27);
+            ctx.getMatrices().popMatrix();
+        } else {
+            int half = Math.max(1, cfg.windDotSize) / 2;
+            ctx.fill(cx - half, dotY - half, cx + half, dotY + half, 0xFF2D7A27);
         }
     }
 

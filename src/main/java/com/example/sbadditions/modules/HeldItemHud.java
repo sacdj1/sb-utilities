@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Two small, independently-toggleable HUD widgets built around vanilla's item-cooldown system
+ * Three small, independently-toggleable HUD widgets built around vanilla's item-cooldown system
  * (the same one SkyBlock items like the Artisanal/Runaan's Bow use for their ability cooldown):
  * <ul>
  *   <li><b>Held Item HUD</b> — draws the currently-held item near the crosshair with the exact
@@ -26,6 +26,9 @@ import java.util.Map;
  *   readable without glancing down at the hotbar.</li>
  *   <li><b>Cooldown Timers HUD</b> — a draggable text list of EVERY item currently on cooldown
  *   (not just the held one) with its remaining time, e.g. "Runaan's Bow: 2.3s".</li>
+ *   <li><b>Cooldown Icons HUD</b> — same idea as Held Item HUD's wipe overlay, but as a row of
+ *   icons for every on-cooldown item across the whole hotbar (and optionally the rest of the
+ *   inventory too), not just whatever's currently held.</li>
  * </ul>
  */
 public class HeldItemHud {
@@ -38,12 +41,20 @@ public class HeldItemHud {
     private static double  timersDragOffsetX = 0;
     private static double  timersDragOffsetY = 0;
 
+    private static boolean iconsDragging    = false;
+    private static double  iconsDragOffsetX = 0;
+    private static double  iconsDragOffsetY = 0;
+
     // ItemCooldownManager exposes isCoolingDown()/getCooldownProgress() per-stack, but nothing to
     // enumerate everything currently active — reflection into its private entries map is the only
     // way to build a "list every active cooldown" widget without needing a user-maintained watch
     // list of item patterns. Reflected once and cached, not per-frame.
     private static Field entriesField;
     private static boolean reflectionFailed = false;
+
+    /** One active cooldown: the item's registry id (matched against inventory/hotbar stacks for
+     *  the Icons HUD), its display name (for the Timers HUD's text lines), and remaining time. */
+    private record ActiveCooldown(Identifier id, String itemName, float remainingSec) {}
 
     public static void init() {
         HudRenderCallback.EVENT.register(HeldItemHud::render);
@@ -56,6 +67,7 @@ public class HeldItemHud {
 
         if (cfg.heldItemHudEnabled) renderHeldItem(ctx, mc, cfg, tickCounter);
         if (cfg.cooldownTimersHudEnabled) renderCooldownTimers(ctx, mc, cfg);
+        if (cfg.cooldownIconsHudEnabled) renderCooldownIcons(ctx, mc, cfg, tickCounter);
     }
 
     private static void renderHeldItem(DrawContext ctx, MinecraftClient mc, SBAdditionsConfig cfg, RenderTickCounter tickCounter) {
@@ -171,10 +183,18 @@ public class HeldItemHud {
     }
 
     /** One "Item Name: X.Xs" line per currently-active cooldown, longest-remaining first. */
-    @SuppressWarnings("unchecked")
     private static List<String> activeCooldownLines(MinecraftClient mc) {
         List<String> lines = new ArrayList<>();
-        if (reflectionFailed) return lines;
+        for (ActiveCooldown a : activeCooldowns(mc)) lines.add(String.format("%s: %.1fs", a.itemName(), a.remainingSec()));
+        return lines;
+    }
+
+    /** Every currently-active cooldown (item registry id, display name, remaining seconds),
+     *  longest-remaining first — shared by the Timers HUD (text) and Icons HUD (item icons). */
+    @SuppressWarnings("unchecked")
+    private static List<ActiveCooldown> activeCooldowns(MinecraftClient mc) {
+        List<ActiveCooldown> active = new ArrayList<>();
+        if (reflectionFailed) return active;
 
         ItemCooldownManager mgr = mc.player.getItemCooldownManager();
         try {
@@ -184,8 +204,6 @@ public class HeldItemHud {
             }
             Map<Identifier, ?> entries = (Map<Identifier, ?>) entriesField.get(mgr);
             int currentTick = tickOf(mgr);
-            record Active(String name, float remainingSec) {}
-            List<Active> active = new ArrayList<>();
             for (var e : entries.entrySet()) {
                 Object entry = e.getValue();
                 int endTick = (int) entry.getClass().getMethod("endTick").invoke(entry);
@@ -193,14 +211,106 @@ public class HeldItemHud {
                 if (remainingTicks <= 0) continue;
                 Item item = Registries.ITEM.get(e.getKey());
                 String name = item != null ? new ItemStack(item).getName().getString() : e.getKey().getPath();
-                active.add(new Active(name, remainingTicks / 20f));
+                active.add(new ActiveCooldown(e.getKey(), name, remainingTicks / 20f));
             }
             active.sort((a, b) -> Float.compare(b.remainingSec(), a.remainingSec()));
-            for (Active a : active) lines.add(String.format("%s: %.1fs", a.name(), a.remainingSec()));
         } catch (ReflectiveOperationException | ClassCastException e) {
             reflectionFailed = true; // give up permanently rather than re-throwing every frame
         }
-        return lines;
+        return active;
+    }
+
+    private static void renderCooldownIcons(DrawContext ctx, MinecraftClient mc, SBAdditionsConfig cfg, RenderTickCounter tickCounter) {
+        List<ActiveCooldown> active = activeCooldowns(mc);
+        if (active.isEmpty()) return;
+
+        var inv = mc.player.getInventory();
+        var mainStacks = inv.getMainStacks();
+        int scanCount = cfg.cooldownIconsHudIncludeInventory ? mainStacks.size() : Math.min(inv.getHotbarSize(), mainStacks.size());
+
+        // Match each active cooldown (by item id) to an actual stack currently in the scanned
+        // range, so we have something to draw an icon for — skips cooldowns for items that aren't
+        // in the hotbar/inventory right now (e.g. Include Inventory off and it's not on the bar).
+        List<ItemStack> icons = new ArrayList<>();
+        List<Float> iconsRemaining = new ArrayList<>();
+        for (ActiveCooldown a : active) {
+            for (int i = 0; i < scanCount; i++) {
+                ItemStack stack = mainStacks.get(i);
+                if (stack.isEmpty()) continue;
+                if (net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).equals(a.id())) {
+                    icons.add(stack);
+                    iconsRemaining.add(a.remainingSec());
+                    break;
+                }
+            }
+        }
+        if (icons.isEmpty()) return;
+
+        float scale = cfg.cooldownIconsHudScale <= 0 ? 1.0f : cfg.cooldownIconsHudScale;
+        int pad = 2;
+        int cell = Math.round((16 + pad * 2) * scale);
+        int boxW = cell * icons.size();
+        int boxH = cell + (cfg.cooldownIconsHudShowTime ? Math.round(9 * scale) : 0);
+
+        if (cfg.cooldownIconsHudX < 0 || cfg.cooldownIconsHudY < 0) {
+            cfg.cooldownIconsHudX = mc.getWindow().getScaledWidth() / 2 - boxW / 2;
+            cfg.cooldownIconsHudY = mc.getWindow().getScaledHeight() / 2 + 70;
+            SBAdditionsConfig.save();
+        }
+
+        if (cfg.hudEditMode && mc.currentScreen == null) {
+            long    win  = mc.getWindow().getHandle();
+            boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            double  sc   = mc.getWindow().getScaleFactor();
+            int     mx   = (int) (mc.mouse.getX() / sc);
+            int     my   = (int) (mc.mouse.getY() / sc);
+
+            boolean over = mx >= cfg.cooldownIconsHudX && mx <= cfg.cooldownIconsHudX + boxW
+                        && my >= cfg.cooldownIconsHudY && my <= cfg.cooldownIconsHudY + boxH;
+
+            if (down && (over || iconsDragging)) {
+                if (!iconsDragging) {
+                    iconsDragOffsetX = mx - cfg.cooldownIconsHudX;
+                    iconsDragOffsetY = my - cfg.cooldownIconsHudY;
+                    iconsDragging    = true;
+                }
+                int sw = mc.getWindow().getScaledWidth();
+                int sh = mc.getWindow().getScaledHeight();
+                cfg.cooldownIconsHudX = Math.max(0, Math.min(sw - boxW, (int) (mx - iconsDragOffsetX)));
+                cfg.cooldownIconsHudY = Math.max(0, Math.min(sh - boxH, (int) (my - iconsDragOffsetY)));
+            } else if (!down && iconsDragging) {
+                iconsDragging = false;
+                SBAdditionsConfig.save();
+            }
+        }
+
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(cfg.cooldownIconsHudX, cfg.cooldownIconsHudY);
+        for (int i = 0; i < icons.size(); i++) {
+            ItemStack stack = icons.get(i);
+            float remainingSec = iconsRemaining.get(i);
+
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(i * cell, 0);
+            ctx.getMatrices().scale(scale);
+            ctx.fill(0, 0, 16 + pad * 2, 16 + pad * 2, 0x60000000);
+            ctx.drawItem(stack, pad, pad);
+
+            // Same wipe formula as Held Item HUD/vanilla's own DrawContext.drawCooldownProgress.
+            float progress = mc.player.getItemCooldownManager().getCooldownProgress(stack, tickCounter.getTickProgress(true));
+            if (progress > 0f) {
+                int y1 = pad + (int) Math.floor(16 * (1 - progress));
+                int y2 = y1 + (int) Math.ceil(16 * progress);
+                ctx.fill(pad, y1, pad + 16, y2, 0x7FFFFFFF);
+            }
+            if (cfg.cooldownIconsHudShowTime) {
+                String t = String.format("%.1fs", remainingSec);
+                int tw = mc.textRenderer.getWidth(t);
+                ctx.drawText(mc.textRenderer, t, (16 + pad * 2) / 2 - tw / 2, 16 + pad * 2, 0xFFFFFFFF, true);
+            }
+            ctx.getMatrices().popMatrix();
+        }
+        ctx.getMatrices().popMatrix();
     }
 
     /** ItemCooldownManager's own tick counter is private too — reflected the same way, cached

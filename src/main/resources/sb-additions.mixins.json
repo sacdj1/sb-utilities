@@ -6,6 +6,8 @@
     "PingMeasurerMixin",
     "ClientPlayNetworkHandlerAccessor",
     "ClientPlayerInteractionManagerMixin",
+    "CrosshairCenterMixin",
+    "DrawContextFloatTextureMixin",
     "InvisiblePlayerLabelMixin",
     "TeleportGuardMixin",
     "TooltipScrollMixin",
