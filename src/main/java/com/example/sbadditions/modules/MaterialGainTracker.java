@@ -2,8 +2,8 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -50,8 +50,8 @@ public class MaterialGainTracker {
         ClientTickEvents.END_CLIENT_TICK.register(MaterialGainTracker::onTick);
     }
 
-    private static void onTick(MinecraftClient mc) {
-        if (mc.player == null || mc.world == null) return;
+    private static void onTick(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
 
         if (purchaseSuppressTicks > 0) purchaseSuppressTicks--;
@@ -94,7 +94,7 @@ public class MaterialGainTracker {
     }
 
     /**
-     * Inventory + sack + (if a non-sack container screen is open — chest, ender chest, backpack,
+     * Container + sack + (if a non-sack container screen is open — chest, ender chest, backpack,
      * ...) whatever's currently visible in it, per tier, summed fresh from source each tick — the
      * raw signal {@link #accumulateCombinedGains} diffs against. Not stored anywhere itself.
      * <p>
@@ -109,24 +109,24 @@ public class MaterialGainTracker {
      * a material you're ALSO separately tracked as owning (e.g. from inventory mining) doesn't read
      * as a sudden reveal-gain the instant its contents become visible.
      */
-    private static Map<String, Double> combinedByTier(MinecraftClient mc, SBAdditionsConfig cfg,
+    private static Map<String, Double> combinedByTier(Minecraft mc, SBAdditionsConfig cfg,
                                                         Map<String, MaterialChains.Chain> chains,
                                                         Map<String, Double> invOnlyByTier) {
         Map<String, Double> combined = new LinkedHashMap<>(invOnlyByTier);
         for (var e : cfg.materialSackBase.entrySet()) combined.merge(e.getKey(), e.getValue(), Double::sum);
 
         containerJustOpened = false;
-        if (mc.currentScreen instanceof HandledScreen<?> screen
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen
                 && !SackScanner.looksLikeSackScreen(screen.getTitle())) {
-            var handler = screen.getScreenHandler();
-            if (handler.syncId != lastContainerSyncId) {
-                lastContainerSyncId = handler.syncId;
+            var handler = screen.getMenu();
+            if (handler.containerId != lastContainerSyncId) {
+                lastContainerSyncId = handler.containerId;
                 containerJustOpened = true;
             }
             for (int i = 0; i < handler.slots.size(); i++) {
                 var slot = handler.slots.get(i);
-                if (slot.inventory == mc.player.getInventory()) continue; // already counted via invOnlyByTier
-                var stack = slot.getStack();
+                if (slot.container == mc.player.getInventory()) continue; // already counted via invOnlyByTier
+                var stack = slot.getItem();
                 if (stack.isEmpty()) continue;
                 MaterialChains.Match match = MaterialChains.matchItem(chains, stack);
                 if (match == null) continue;
@@ -196,11 +196,13 @@ public class MaterialGainTracker {
      *  what looks like a real (if implausible) gain. Returns true if the gain was rejected. */
     private static boolean rejectImplausible(double gain, String key) {
         if (gain <= MAX_PLAUSIBLE_TICK_GAIN) return false;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player != null)
-            mc.player.sendMessage(net.minecraft.text.Text.literal(
-                "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
-                + " (likely a scan glitch, not a real gain)."), false);
+        if (SBAdditionsConfig.INSTANCE.devModeEnabled) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null)
+                mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "[Goals] Ignored an implausible " + (long) gain + "-unit jump in " + key
+                    + " (likely a scan glitch, not a real gain)."));
+        }
         return true;
     }
 
@@ -210,8 +212,8 @@ public class MaterialGainTracker {
      * you can sit on for a while without ever actually buying) since those would otherwise suppress
      * real gains for as long as they're open.
      */
-    private static boolean looksLikePurchaseConfirmScreen(MinecraftClient mc) {
-        if (!(mc.currentScreen instanceof HandledScreen<?> screen)) return false;
+    private static boolean looksLikePurchaseConfirmScreen(Minecraft mc) {
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
         String title = MaterialChains.stripCodes(screen.getTitle().getString()).toLowerCase();
         return title.contains("confirm purchase") || title.contains("create buy order");
     }

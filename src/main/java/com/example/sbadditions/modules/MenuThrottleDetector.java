@@ -3,8 +3,8 @@ package com.example.sbadditions.modules;
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
  * Detects Hypixel's menu rate-limit ("This menu has been throttled! Please slow down") from its
@@ -46,7 +46,7 @@ public class MenuThrottleDetector {
         // within the cooldown window rather than just skip-and-reset it.
         if (cooldownTicks > 0) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (mc.player == null) return;
 
@@ -55,7 +55,7 @@ public class MenuThrottleDetector {
 
         if (cfg.menuThrottleSound) {
             AlertSound.play(cfg.menuThrottleSoundOverrideVolume, cfg.menuThrottleSoundVolumePercent,
-                cfg.menuThrottleSoundFile, net.minecraft.sound.SoundEvents.ENTITY_VILLAGER_NO, "Menu Limit");
+                cfg.menuThrottleSoundFile, net.minecraft.sounds.SoundEvents.VILLAGER_NO, "Menu Limit");
         }
         // Not the vanilla action bar — Hypixel SkyBlock's own stat HUD already occupies that
         // slot and overwrites it every tick, making anything sent there invisible in practice.
@@ -63,8 +63,8 @@ public class MenuThrottleDetector {
             "[Menu Limit] Detected (%d) — wait ~%.0fs before clicking again.",
             throttleCount, cfg.menuThrottleCooldownSec), 0xFFFF5555);
 
-        if (cfg.menuThrottleAutoClose && mc.currentScreen instanceof HandledScreen<?>) {
-            mc.player.closeHandledScreen();
+        if (cfg.menuThrottleAutoClose && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
+            mc.player.closeContainer();
         }
     }
 

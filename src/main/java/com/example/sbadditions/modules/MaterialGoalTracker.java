@@ -1,7 +1,7 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -57,7 +57,7 @@ public class MaterialGoalTracker {
      * which the gain-accumulator misread as a fresh gain, even though nothing was actually
      * collected. Harmless to include outside a screen too: the cursor stack is always empty then.
      */
-    public static Map<String, Double> scanInventoryBase(MinecraftClient mc, Map<String, MaterialChains.Chain> chains) {
+    public static Map<String, Double> scanInventoryBase(Minecraft mc, Map<String, MaterialChains.Chain> chains) {
         Map<String, Double> out = new LinkedHashMap<>();
         for (var e : scanInventoryBaseByTier(mc, chains).entrySet()) {
             String chainId = e.getKey().substring(0, e.getKey().indexOf('@'));
@@ -73,19 +73,19 @@ public class MaterialGoalTracker {
      * can't convert back down", which a goal targeting a lower tier shouldn't count (see
      * {@code materialGoalsExcludeHigherTiers}).
      */
-    public static Map<String, Double> scanInventoryBaseByTier(MinecraftClient mc, Map<String, MaterialChains.Chain> chains) {
+    public static Map<String, Double> scanInventoryBaseByTier(Minecraft mc, Map<String, MaterialChains.Chain> chains) {
         Map<String, Double> out = new LinkedHashMap<>();
         if (mc.player == null) return out;
         var inv = mc.player.getInventory();
-        for (int i = 0; i < inv.size(); i++) {
-            var stack = inv.getStack(i);
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var stack = inv.getItem(i);
             if (stack.isEmpty()) continue;
             MaterialChains.Match match = MaterialChains.matchItem(chains, stack);
             if (match == null) continue;
             double base = MaterialChains.toBase(match.chain(), match.tier().id(), stack.getCount());
             out.merge(MaterialChains.sackKey(match), base, Double::sum);
         }
-        var cursorStack = mc.player.currentScreenHandler.getCursorStack();
+        var cursorStack = mc.player.containerMenu.getCarried();
         if (!cursorStack.isEmpty()) {
             MaterialChains.Match match = MaterialChains.matchItem(chains, cursorStack);
             if (match != null) {
@@ -126,7 +126,7 @@ public class MaterialGoalTracker {
      * {@link MaterialGainTracker} maintains (monotonically-increasing net collection, not a live
      * inventory snapshot) — see that class for why. Converted to the goal's tier.
      */
-    public static List<Progress> computeAll(MinecraftClient mc) {
+    public static List<Progress> computeAll(Minecraft mc) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         Map<String, MaterialChains.Chain> chains = MaterialChains.parseAll(cfg.materialChains);
 

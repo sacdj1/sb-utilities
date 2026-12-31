@@ -1,13 +1,13 @@
 package com.example.sbadditions.modules;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.Sound;
-import net.minecraft.client.sound.WeightedSoundSet;
-import net.minecraft.registry.Registries;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.resources.Identifier;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
@@ -83,9 +83,9 @@ public class AlertSound {
             return;
         }
         if (!overrideVolume) {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.world != null) {
-                mc.world.playSoundClient(x, y, z, fallbackVanillaSound, net.minecraft.sound.SoundCategory.PLAYERS,
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                mc.level.playLocalSound(x, y, z, fallbackVanillaSound, net.minecraft.sounds.SoundSource.PLAYERS,
                     volumePercent / 100f, 1.0f, true);
                 return;
             }
@@ -98,18 +98,18 @@ public class AlertSound {
      *  javax.sound.sampled's PAN control has no real 3D concept, just left/right balance. Directly
      *  behind/ahead both come out near 0, same limitation stereo panning always has without HRTF. */
     private static Double computePan(double x, double y, double z) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return null;
         double dx = x - mc.player.getX();
         double dz = z - mc.player.getZ();
         double yawToTarget = Math.toDegrees(Math.atan2(-dx, dz));
-        double relativeYaw = net.minecraft.util.math.MathHelper.wrapDegrees(yawToTarget - mc.player.getYaw());
+        double relativeYaw = net.minecraft.util.Mth.wrapDegrees(yawToTarget - mc.player.getYRot());
         return Math.max(-1.0, Math.min(1.0, relativeYaw / 90.0));
     }
 
     private static void playInternal(boolean overrideVolume, int volumePercent, String customFile,
                                       SoundEvent fallbackVanillaSound, String logTag, Double pan) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (!overrideVolume) {
             if (mc.player != null) mc.player.playSound(fallbackVanillaSound, volumePercent / 100f, 1.0f);
             return;
@@ -118,7 +118,7 @@ public class AlertSound {
         String path = customFile == null ? "" : customFile.trim();
         if (!path.isEmpty()) {
             Identifier vanillaId = Identifier.tryParse(path.contains(":") ? path : "minecraft:" + path);
-            if (vanillaId != null && Registries.SOUND_EVENT.get(vanillaId) != null) {
+            if (vanillaId != null && BuiltInRegistries.SOUND_EVENT.get(vanillaId) != null) {
                 try {
                     playVanillaSound(vanillaId, volumePercent, pan);
                     return;
@@ -249,11 +249,11 @@ public class AlertSound {
      *  out of the resource manager (works with resource-pack overrides too, same as any other
      *  vanilla sound), and plays it through the override path exactly like a user-supplied OGG file. */
     private static void playVanillaSound(Identifier eventId, int volumePercent, Double pan) throws Exception {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        WeightedSoundSet set = mc.getSoundManager().get(eventId);
+        Minecraft mc = Minecraft.getInstance();
+        WeighedSoundEvents set = mc.getSoundManager().getSoundEvent(eventId);
         if (set == null) throw new java.io.IOException("no sound registered for " + eventId);
-        Sound sound = set.getSound(net.minecraft.util.math.random.Random.create());
-        Identifier resourcePath = Sound.FINDER.toResourcePath(sound.getLocation());
+        Sound sound = set.getSound(net.minecraft.util.RandomSource.create());
+        Identifier resourcePath = new net.minecraft.resources.FileToIdConverter("sounds", ".ogg").idToFile(sound.getLocation());
         byte[] oggBytes;
         try (java.io.InputStream in = mc.getResourceManager().open(resourcePath)) {
             oggBytes = in.readAllBytes();
@@ -346,13 +346,13 @@ public class AlertSound {
     private static final java.util.Map<String, Long> lastWarnTick = new java.util.HashMap<>();
 
     private static void warnOnce(String msg) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         // Cheap de-dupe: a broken file path would otherwise re-warn every single trigger.
         long now = System.currentTimeMillis();
         Long last = lastWarnTick.get(msg);
         if (last != null && now - last < 30_000) return;
         lastWarnTick.put(msg, now);
-        mc.player.sendMessage(Text.literal(msg).formatted(Formatting.RED), false);
+        mc.player.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
     }
 }

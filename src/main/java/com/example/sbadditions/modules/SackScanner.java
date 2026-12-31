@@ -2,13 +2,13 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.network.chat.Component;
 
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -38,26 +38,26 @@ public class SackScanner {
         lastSlotHash = 0;
     }
 
-    private static void onTick(MinecraftClient mc) {
+    private static void onTick(Minecraft mc) {
         if (!SBAdditionsConfig.INSTANCE.materialGoalsSackTracking) return;
-        if (mc.player == null || !(mc.currentScreen instanceof HandledScreen<?> screen)) {
+        if (mc.player == null || !(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
             lastSyncId   = -1;
             lastSlotHash = 0;
             return;
         }
         if (!looksLikeSackScreen(screen.getTitle())) return;
 
-        ScreenHandler handler = screen.getScreenHandler();
-        if (handler.syncId != lastSyncId) {
-            lastSyncId   = handler.syncId;
+        AbstractContainerMenu handler = screen.getMenu();
+        if (handler.containerId != lastSyncId) {
+            lastSyncId   = handler.containerId;
             lastSlotHash = 0;
         }
 
         int hash = 0;
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
-            if (slot.inventory == mc.player.getInventory()) continue;
-            hash = hash * 31 + slot.getStack().hashCode();
+            if (slot.container == mc.player.getInventory()) continue;
+            hash = hash * 31 + slot.getItem().hashCode();
         }
         if (hash == lastSlotHash) return;
         lastSlotHash = hash;
@@ -75,8 +75,8 @@ public class SackScanner {
         Map<String, Double> scanTotals = new java.util.LinkedHashMap<>();
         for (int i = 0; i < handler.slots.size(); i++) {
             var slot = handler.slots.get(i);
-            if (slot.inventory == mc.player.getInventory()) continue;
-            ItemStack stack = slot.getStack();
+            if (slot.container == mc.player.getInventory()) continue;
+            ItemStack stack = slot.getItem();
             if (stack.isEmpty()) continue;
 
             MaterialChains.Match match = MaterialChains.matchItem(chains, stack);
@@ -100,7 +100,7 @@ public class SackScanner {
         if (changed) SBAdditionsConfig.save();
     }
 
-    static boolean looksLikeSackScreen(Text title) {
+    static boolean looksLikeSackScreen(Component title) {
         String t = MaterialChains.stripCodes(title.getString()).toLowerCase();
         if (t.equals("sack of sacks") || t.equals("sacks")) return false;
         return t.contains("sack");
@@ -108,12 +108,12 @@ public class SackScanner {
 
     /** Reads the "Stored: N" style count off an item's lore/name, or -1 if none is present. */
     private static long parseStoredCount(ItemStack stack) {
-        Matcher m = STORED_PATTERN.matcher(MaterialChains.stripCodes(stack.getName().getString()));
+        Matcher m = STORED_PATTERN.matcher(MaterialChains.stripCodes(stack.getHoverName().getString()));
         if (m.find()) return parseLong(m.group(1));
 
-        LoreComponent lore = stack.get(DataComponentTypes.LORE);
+        ItemLore lore = stack.get(DataComponents.LORE);
         if (lore != null) {
-            for (Text line : lore.lines()) {
+            for (Component line : lore.lines()) {
                 Matcher lm = STORED_PATTERN.matcher(MaterialChains.stripCodes(line.getString()));
                 if (lm.find()) return parseLong(lm.group(1));
             }

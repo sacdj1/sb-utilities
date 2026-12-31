@@ -1,9 +1,11 @@
 package com.example.sbadditions.modules;
+import com.example.sbadditions.SBAdditionsConfig;
+import com.example.sbadditions.EspColor;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
 /**
  * Shared "nearby threat direction" arrow indicator — a small, smoothly-rotated triangle drawn
@@ -16,43 +18,58 @@ import net.minecraft.util.math.MathHelper;
 final class DirectionArrow {
     private DirectionArrow() {}
 
-    static void draw(DrawContext ctx, MinecraftClient mc, Entity target, int radius, int color) {
+    static void draw(GuiGraphicsExtractor ctx, Minecraft mc, Entity target, int radius, int color) {
+        draw(ctx, mc, target, radius, color, true, 1.0f);
+    }
+
+    /** @param usePitch when false, reverts to the original yaw-only behavior (arrow rotates purely
+     *                  around left/right direction, never tilting for a target above/below your
+     *                  view) — an explicit opt-out for anyone who preferred that over the current
+     *                  default of also accounting for pitch.
+     *  @param sizeScale multiplier on the drawn triangle's dimensions — 1.0 = original size. Callers
+     *                    that want a distance-dependent size just compute this themselves per call
+     *                    (see AngryMobWarning) rather than this method knowing about distance at all. */
+    static void draw(GuiGraphicsExtractor ctx, Minecraft mc, Entity target, int radius, int color, boolean usePitch, float sizeScale) {
         double dx = target.getX() - mc.player.getX();
-        double dy = (target.getY() + target.getHeight() / 2.0) - mc.player.getEyeY();
         double dz = target.getZ() - mc.player.getZ();
-        double horizDist = Math.sqrt(dx * dx + dz * dz);
 
         double yawToTarget = Math.toDegrees(Math.atan2(-dx, dz));
-        double relativeYaw = MathHelper.wrapDegrees(yawToTarget - mc.player.getYaw());
+        double relativeYaw = Mth.wrapDegrees(yawToTarget - mc.player.getYRot());
 
-        // Same sign convention as vanilla pitch (down = positive): a target below eye level needs
-        // a positive pitch to look directly at it.
-        double pitchToTarget = Math.toDegrees(Math.atan2(-dy, horizDist));
-        double relativePitch = MathHelper.wrapDegrees(pitchToTarget - mc.player.getPitch());
+        double angleRad;
+        if (usePitch) {
+            double dy = (target.getY() + target.getBbHeight() / 2.0) - mc.player.getEyeY();
+            double horizDist = Math.sqrt(dx * dx + dz * dz);
+            // Same sign convention as vanilla pitch (down = positive): a target below eye level
+            // needs a positive pitch to look directly at it.
+            double pitchToTarget = Math.toDegrees(Math.atan2(-dy, horizDist));
+            double relativePitch = Mth.wrapDegrees(pitchToTarget - mc.player.getXRot());
+            // Treat (relativeYaw, relativePitch) as a flat 2D offset from screen center — not a
+            // mathematically perfect projection at extreme angles, but a good, simple approximation
+            // for a rough "which way to turn/tilt" indicator.
+            angleRad = Math.atan2(relativeYaw, -relativePitch);
+        } else {
+            angleRad = Math.toRadians(relativeYaw);
+        }
 
-        // Treat (relativeYaw, relativePitch) as a flat 2D offset from screen center — not a
-        // mathematically perfect projection at extreme angles, but a good, simple approximation
-        // for a rough "which way to turn/tilt" indicator.
-        double angleRad = Math.atan2(relativeYaw, -relativePitch);
-
-        int cx = mc.getWindow().getScaledWidth() / 2;
-        int cy = mc.getWindow().getScaledHeight() / 2;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
         int px = cx + (int) Math.round(Math.sin(angleRad) * radius);
         int py = cy - (int) Math.round(Math.cos(angleRad) * radius);
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(px, py);
-        ctx.getMatrices().rotate((float) angleRad);
-        drawTriangle(ctx, color);
-        ctx.getMatrices().popMatrix();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(px, py);
+        ctx.pose().rotate((float) angleRad);
+        drawTriangle(ctx, color, sizeScale);
+        ctx.pose().popMatrix();
     }
 
     /** A small upward-pointing (before rotation) triangle approximated by stacked horizontal
      *  strips — real triangle geometry would need a custom VertexConsumer in GUI space, this gets
-     *  a smoothly-rotatable arrow shape out of DrawContext's plain fill() instead. */
-    private static void drawTriangle(DrawContext ctx, int color) {
-        int halfBase = 5;
-        int height = 9;
+     *  a smoothly-rotatable arrow shape out of GuiGraphicsExtractor's plain fill() instead. */
+    private static void drawTriangle(GuiGraphicsExtractor ctx, int color, float sizeScale) {
+        int halfBase = Math.max(1, Math.round(5 * sizeScale));
+        int height = Math.max(2, Math.round(9 * sizeScale));
         int strips = 6;
         for (int i = 0; i < strips; i++) {
             float t = i / (float) (strips - 1); // 0 at tip, 1 at base

@@ -2,33 +2,33 @@ package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.item.BowItem;
-import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.TridentItem;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
 import org.lwjgl.glfw.GLFW;
 
 public class ToolSwapper {
@@ -42,12 +42,12 @@ public class ToolSwapper {
     private static int pauseMiningTicks = 0; // ticks remaining where block-break is suppressed after a swap
 
     private static boolean blockNextAttack = false;
-    private static net.minecraft.entity.Entity pendingAttackTarget = null;
+    private static net.minecraft.world.entity.Entity pendingAttackTarget = null;
 
     // Mining stall detection: tracks vanilla's own local break-stage (0-9) while attack is
     // continuously held on the same block. Resets the moment attack is released or the target
     // changes, so a fresh press never inherits a stale "stuck" state.
-    private static net.minecraft.util.math.BlockPos stallBlockPos       = null;
+    private static net.minecraft.core.BlockPos stallBlockPos       = null;
     private static int     stallTicksSinceChange     = 0;
     private static int     stallPauseTicks           = 0;
     private static int     miningStallCount          = 0;
@@ -61,65 +61,63 @@ public class ToolSwapper {
         return false;
     }
 
-    private static KeyBinding toggleKey;
-    private static KeyBinding weaponSwapKey;
+    private static KeyMapping toggleKey;
+    private static KeyMapping weaponSwapKey;
 
     @SuppressWarnings("deprecation")
     public static void init() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.tool-swap",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_WORLD_1,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
-        weaponSwapKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        weaponSwapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.sb-additions.weapon-swap",
-            InputUtil.Type.KEYSYM,
+            InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_KP_0,
-            new KeyBinding.Category(Identifier.of("sb-additions", "category"))
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath("sb-additions", "category"))
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            while (toggleKey.wasPressed()) {
+            while (toggleKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.toolSwapEnabled = !cfg.toolSwapEnabled;
                 SBAdditionsConfig.save();
                 if (mc.player != null)
-                    mc.player.sendMessage(
-                        Text.literal("[Tool Swap] " + (cfg.toolSwapEnabled ? "ON" : "OFF")), true);
+                    mc.player.sendOverlayMessage(Component.literal("[Tool Swap] " + (cfg.toolSwapEnabled ? "ON" : "OFF")));
             }
-            while (weaponSwapKey.wasPressed()) {
+            while (weaponSwapKey.consumeClick()) {
                 SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
                 cfg.toolSwapWeaponEnabled = !cfg.toolSwapWeaponEnabled;
                 SBAdditionsConfig.save();
                 if (mc.player != null)
-                    mc.player.sendMessage(
-                        Text.literal("[Weapon Swap] " + (cfg.toolSwapWeaponEnabled ? "ON" : "OFF")), true);
+                    mc.player.sendOverlayMessage(Component.literal("[Weapon Swap] " + (cfg.toolSwapWeaponEnabled ? "ON" : "OFF")));
             }
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(ToolSwapper::onTick);
-        HudRenderCallback.EVENT.register(ToolSwapper::renderStallHud);
+        HudElementRegistry.addLast(net.minecraft.resources.Identifier.fromNamespaceAndPath("sb-additions", "tool_swapper"), ToolSwapper::renderStallHud);
     }
 
-    private static void renderStallHud(DrawContext ctx, RenderTickCounter tickCounter) {
+    private static void renderStallHud(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.miningStallHudEnabled) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         String label = "Mining Stalls: " + miningStallCount;
         int padX = 5, padY = 4;
-        int boxW = tr.getWidth(label) + padX * 2;
-        int boxH = tr.fontHeight + padY * 2;
+        int boxW = tr.width(label) + padX * 2;
+        int boxH = tr.lineHeight + padY * 2;
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
-            long    win  = mc.getWindow().getHandle();
+        if (cfg.hudEditMode && mc.gui.screen() == null) {
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            double  sc   = mc.getWindow().getGuiScale();
+            int     mx   = (int) (mc.mouseHandler.xpos() / sc);
+            int     my   = (int) (mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.miningStallHudX && mx <= cfg.miningStallHudX + boxW
                         && my >= cfg.miningStallHudY && my <= cfg.miningStallHudY + boxH;
@@ -130,8 +128,8 @@ public class ToolSwapper {
                     stallHudDragOffsetY = my - cfg.miningStallHudY;
                     stallHudDragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.miningStallHudX = Math.max(0, Math.min(sw - boxW, (int) (mx - stallHudDragOffsetX)));
                 cfg.miningStallHudY = Math.max(0, Math.min(sh - boxH, (int) (my - stallHudDragOffsetY)));
             } else if (!down && stallHudDragging) {
@@ -143,17 +141,17 @@ public class ToolSwapper {
         int x = cfg.miningStallHudX;
         int y = cfg.miningStallHudY;
         ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
-        ctx.drawText(tr, label, x + padX, y + padY, 0xFFFFFFFF, true);
+        ctx.text(tr, label, x + padX, y + padY, 0xFFFFFFFF, true);
     }
 
-    private static void onTick(MinecraftClient mc) {
-        if (mc.player == null || mc.world == null) return;
+    private static void onTick(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
 
         if (pendingAttackTarget != null) {
-            net.minecraft.entity.Entity target = pendingAttackTarget;
+            net.minecraft.world.entity.Entity target = pendingAttackTarget;
             pendingAttackTarget = null;
-            if (!target.isRemoved()) mc.interactionManager.attackEntity(mc.player, target);
+            if (!target.isRemoved()) mc.gameMode.attack(mc.player, target);
         }
 
         if (pauseMiningTicks > 0) {
@@ -173,24 +171,24 @@ public class ToolSwapper {
         }
 
         if (!cfg.toolSwapEnabled) return;
-        if (mc.currentScreen != null) return;
+        if (mc.gui.screen() != null) return;
 
         // Pickobulus is a ranged AOE ability, not a touch-mining tool — a rule that swaps TO
         // Pickobulus specifically (tool token matches toolSwapPickobulusPattern) ignores the
         // breaking/crouching gates and looks further than normal reach while it's off cooldown,
         // scoped per-rule below so it doesn't loosen gating for unrelated rules.
         boolean pickobulusReady = cfg.toolSwapPickobulusOverride && isPickobulusReady(mc, cfg);
-        boolean normalGateOk = (!cfg.toolSwapOnlyBreaking  || mc.options.attackKey.isPressed())
-                             && (!cfg.toolSwapOnlyCrouching || mc.player.isSneaking());
+        boolean normalGateOk = (!cfg.toolSwapOnlyBreaking  || mc.options.keyAttack.isDown())
+                             && (!cfg.toolSwapOnlyCrouching || mc.player.isShiftKeyDown());
         if (!pickobulusReady && !normalGateOk) return;
-        if (cfg.toolSwapPreventOnWeapon && isWeapon(mc.player.getInventory().getStack(mc.player.getInventory().selectedSlot))) return;
+        if (cfg.toolSwapPreventOnWeapon && isWeapon(mc.player.getInventory().getItem(mc.player.getInventory().getSelectedSlot()))) return;
 
         // Weapon swap: only skip block rules if a weapon rule actually matched.
-        if (mc.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult ehr
+        if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult ehr
                 && cfg.toolSwapWeaponEnabled
-                && (!cfg.toolSwapWeaponOnlyBreaking  || mc.options.attackKey.isPressed())
-                && (!cfg.toolSwapWeaponOnlyCrouching || mc.player.isSneaking())) {
-            net.minecraft.entity.Entity entity = ehr.getEntity();
+                && (!cfg.toolSwapWeaponOnlyBreaking  || mc.options.keyAttack.isDown())
+                && (!cfg.toolSwapWeaponOnlyCrouching || mc.player.isShiftKeyDown())) {
+            net.minecraft.world.entity.Entity entity = ehr.getEntity();
             for (String ruleStr : cfg.toolSwapWeaponRules) {
                 if (ruleStr == null || ruleStr.isBlank()) continue;
                 String[] parts = ruleStr.trim().split("\\s+", 2);
@@ -198,11 +196,11 @@ public class ToolSwapper {
                 String entityPat = parts[0].toLowerCase().replace('_', ' ');
                 String weaponPat = parts[1].trim();
                 if (!matchesEntityPat(entity, entityPat, mc)) continue;
-                int curSlot = mc.player.getInventory().selectedSlot;
-                if (!matchesItem(mc.player.getInventory().getStack(curSlot), weaponPat, cfg.toolSwapWildcard)) {
+                int curSlot = mc.player.getInventory().getSelectedSlot();
+                if (!matchesItem(mc.player.getInventory().getItem(curSlot), weaponPat, cfg.toolSwapWildcard)) {
                     for (int i = 0; i < 9; i++) {
-                        if (matchesItem(mc.player.getInventory().getStack(i), weaponPat, cfg.toolSwapWildcard)) {
-                            mc.player.getInventory().selectedSlot = i;
+                        if (matchesItem(mc.player.getInventory().getItem(i), weaponPat, cfg.toolSwapWildcard)) {
+                            mc.player.getInventory().setSelectedSlot(i);
                             if (cfg.toolSwapPauseMining) { abortMining(mc); pauseMiningTicks = 1; }
                             if (cfg.weaponSwapAttackOnSwap) { blockNextAttack = true; pendingAttackTarget = entity; }
                             break;
@@ -215,7 +213,7 @@ public class ToolSwapper {
         }
 
         BlockHitResult normalBhr = null;
-        if (mc.crosshairTarget instanceof BlockHitResult nb && nb.getType() == HitResult.Type.BLOCK) normalBhr = nb;
+        if (mc.hitResult instanceof BlockHitResult nb && nb.getType() == HitResult.Type.BLOCK) normalBhr = nb;
         BlockHitResult pickobulusBhr = pickobulusReady ? extendedBlockRaycast(mc, cfg.toolSwapPickobulusRange) : null;
         if (normalBhr == null && pickobulusBhr == null) return;
 
@@ -238,18 +236,18 @@ public class ToolSwapper {
                 if (!currentArea.contains(areaPat)) continue;
             }
 
-            net.minecraft.block.Block blk = mc.world.getBlockState(bhr.getBlockPos()).getBlock();
-            String blockId   = Registries.BLOCK.getId(blk).toString();
+            net.minecraft.world.level.block.Block blk = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
+            String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
             String blockName = blk.getName().getString().toLowerCase();
             if (!matchesBlock(blockId, blockName, blockPat, cfg.toolSwapWildcard)) continue;
 
-            int curSlot = mc.player.getInventory().selectedSlot;
-            if (matchesItem(mc.player.getInventory().getStack(curSlot), toolPat, cfg.toolSwapWildcard)) break;
+            int curSlot = mc.player.getInventory().getSelectedSlot();
+            if (matchesItem(mc.player.getInventory().getItem(curSlot), toolPat, cfg.toolSwapWildcard)) break;
 
             boolean found = false;
             for (int i = 0; i < 9; i++) {
-                if (matchesItem(mc.player.getInventory().getStack(i), toolPat, cfg.toolSwapWildcard)) {
-                    mc.player.getInventory().selectedSlot = i;
+                if (matchesItem(mc.player.getInventory().getItem(i), toolPat, cfg.toolSwapWildcard)) {
+                    mc.player.getInventory().setSelectedSlot(i);
                     if (cfg.toolSwapPauseMining) { abortMining(mc); pauseMiningTicks = 1; }
                     found = true;
                     break;
@@ -258,10 +256,10 @@ public class ToolSwapper {
 
             if (!found && cfg.toolSwapSearchInventory) {
                 for (int i = 9; i < 36; i++) {
-                    if (matchesItem(mc.player.getInventory().getStack(i), toolPat, cfg.toolSwapWildcard)) {
+                    if (matchesItem(mc.player.getInventory().getItem(i), toolPat, cfg.toolSwapWildcard)) {
                         pendingInvSlot = i;
                         pendingHotbar  = curSlot;
-                        mc.setScreen(new InventoryScreen(mc.player));
+                        mc.setScreenAndShow(new InventoryScreen(mc.player));
                         swapPhase = 1;
                         break;
                     }
@@ -271,18 +269,18 @@ public class ToolSwapper {
         }
     }
 
-    private static void tickSwap(MinecraftClient mc) {
+    private static void tickSwap(Minecraft mc) {
         if (swapPhase == 1) {
             swapPhase = 2;
         } else if (swapPhase == 2) {
-            mc.interactionManager.clickSlot(
-                mc.player.playerScreenHandler.syncId,
+            mc.gameMode.handleContainerInput(
+                mc.player.inventoryMenu.containerId,
                 pendingInvSlot,
                 pendingHotbar,
-                SlotActionType.SWAP,
+                ContainerInput.SWAP,
                 mc.player
             );
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             swapPhase      = 0;
             pendingInvSlot = -1;
             pendingHotbar  = -1;
@@ -293,25 +291,25 @@ public class ToolSwapper {
      * Detects when you've been continuously holding attack on the same block for a while without
      * actually breaking it, and briefly aborts mining so it doesn't grind indefinitely. Ground
      * truth (the block itself, whether it's still there) rather than vanilla's local break-stage
-     * animation ({@code ClientPlayerInteractionManager.getBlockBreakingProgress()}) — that's
+     * animation ({@code MultiPlayerGameMode.getBlockBreakingProgress()}) — that's
      * calculated purely client-side from vanilla mining-speed math, but Hypixel SkyBlock's actual
      * mining speed is server-authoritative and custom, so the client-side crack overlay can cycle
      * or advance independently of real progress and rarely reads as "stuck" even when you
      * genuinely are. Releasing attack or switching targets resets tracking immediately, so a
      * fresh press never inherits stale state.
      */
-    private static void tickStallDetection(MinecraftClient mc, SBAdditionsConfig cfg) {
-        boolean holding = mc.options.attackKey.isPressed() && mc.interactionManager.isBreakingBlock();
+    private static void tickStallDetection(Minecraft mc, SBAdditionsConfig cfg) {
+        boolean holding = mc.options.keyAttack.isDown() && mc.gameMode.isDestroying();
         if (!holding) {
             stallBlockPos = null;
             stallTicksSinceChange = 0;
             return;
         }
 
-        net.minecraft.util.math.BlockPos pos =
-            mc.crosshairTarget instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK
+        net.minecraft.core.BlockPos pos =
+            mc.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK
                 ? bhr.getBlockPos() : null;
-        if (pos != null && mc.world != null && isStallIgnoredBlock(mc, cfg, pos)) {
+        if (pos != null && mc.level != null && isStallIgnoredBlock(mc, cfg, pos)) {
             // Never tracked at all — holding attack on one of these (e.g. a Puzzler puzzle torch)
             // for a long time is normal, intentional behavior, not a real stall.
             stallBlockPos = null;
@@ -331,7 +329,7 @@ public class ToolSwapper {
         abortMining(mc);
         if (cfg.miningStallSound) {
             AlertSound.play(cfg.miningStallSoundOverrideVolume, cfg.miningStallSoundVolumePercent,
-                cfg.miningStallSoundFile, net.minecraft.sound.SoundEvents.ENTITY_VILLAGER_NO, "Mining Stall");
+                cfg.miningStallSoundFile, net.minecraft.sounds.SoundEvents.VILLAGER_NO, "Mining Stall");
         }
         if (cfg.miningStallCounter) {
             miningStallCount++;
@@ -348,9 +346,9 @@ public class ToolSwapper {
      * pattern syntax as Tool Swap Rules) before falling back to the global
      * {@code miningStallTicks}.
      */
-    private static int resolveStallTicks(MinecraftClient mc, SBAdditionsConfig cfg, net.minecraft.util.math.BlockPos pos) {
-        net.minecraft.block.Block blk = mc.world.getBlockState(pos).getBlock();
-        String blockId   = Registries.BLOCK.getId(blk).toString();
+    private static int resolveStallTicks(Minecraft mc, SBAdditionsConfig cfg, net.minecraft.core.BlockPos pos) {
+        net.minecraft.world.level.block.Block blk = mc.level.getBlockState(pos).getBlock();
+        String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
         String blockName = blk.getName().getString().toLowerCase();
         for (String line : cfg.miningStallBlockOverrides) {
             if (line == null || line.isBlank()) continue;
@@ -365,9 +363,9 @@ public class ToolSwapper {
     /** Whether {@code pos} matches one of {@code miningStallIgnoreBlocks} — see that field's doc for
      *  why some blocks (e.g. torches during the Crystal Hollows Puzzler puzzle) need to be exempted
      *  from stall detection entirely rather than just given a longer threshold. */
-    private static boolean isStallIgnoredBlock(MinecraftClient mc, SBAdditionsConfig cfg, net.minecraft.util.math.BlockPos pos) {
-        net.minecraft.block.Block blk = mc.world.getBlockState(pos).getBlock();
-        String blockId   = Registries.BLOCK.getId(blk).toString();
+    private static boolean isStallIgnoredBlock(Minecraft mc, SBAdditionsConfig cfg, net.minecraft.core.BlockPos pos) {
+        net.minecraft.world.level.block.Block blk = mc.level.getBlockState(pos).getBlock();
+        String blockId   = BuiltInRegistries.BLOCK.getKey(blk).toString();
         String blockName = blk.getName().getString().toLowerCase();
         for (String pattern : cfg.miningStallIgnoreBlocks) {
             if (pattern == null || pattern.isBlank()) continue;
@@ -382,23 +380,23 @@ public class ToolSwapper {
      * item) — this only reflects reality if Pickobulus's ability actually uses that system rather
      * than a custom lore-based countdown; if it doesn't, this will always read "ready".
      */
-    private static boolean isPickobulusReady(MinecraftClient mc, SBAdditionsConfig cfg) {
+    private static boolean isPickobulusReady(Minecraft mc, SBAdditionsConfig cfg) {
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (matchesItem(stack, cfg.toolSwapPickobulusPattern, cfg.toolSwapWildcard)) {
-                return !mc.player.getItemCooldownManager().isCoolingDown(stack);
+                return !mc.player.getCooldowns().isOnCooldown(stack);
             }
         }
         return false; // no Pickobulus in hotbar at all
     }
 
     /** Raycasts along the player's look direction out to {@code range} blocks, ignoring normal interaction reach. */
-    private static BlockHitResult extendedBlockRaycast(MinecraftClient mc, double range) {
-        Vec3d eye = mc.player.getCameraPosVec(1.0f);
-        Vec3d look = mc.player.getRotationVec(1.0f);
-        Vec3d end = eye.add(look.multiply(range));
-        BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, end,
-                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+    private static BlockHitResult extendedBlockRaycast(Minecraft mc, double range) {
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        Vec3 look = mc.player.getViewVector(1.0f);
+        Vec3 end = eye.add(look.scale(range));
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, end,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
         return hit.getType() == HitResult.Type.BLOCK ? hit : null;
     }
 
@@ -406,28 +404,28 @@ public class ToolSwapper {
      * Resets the client's own break-progress state (not just a server-side abort packet) so a
      * hit landed with the wrong tool right before a swap doesn't count, and so a stall-pause
      * actually freezes visible mining progress instead of a one-off packet the client-side
-     * ClientPlayerInteractionManager never learns about and keeps advancing past regardless.
+     * MultiPlayerGameMode never learns about and keeps advancing past regardless.
      * Called immediately at swap time (not just on a deferred following tick) — END_CLIENT_TICK
      * runs after vanilla's own mining-progress processing for the tick, so waiting until the
      * next tick's check left a 1-tick window where a swap-triggering hit could still register
      * with the old tool.
      */
-    private static void abortMining(MinecraftClient mc) {
-        mc.interactionManager.cancelBlockBreaking();
+    private static void abortMining(Minecraft mc) {
+        mc.gameMode.stopDestroyBlock();
     }
 
-    private static String getCurrentArea(MinecraftClient mc) {
-        if (mc.world == null) return "";
-        Scoreboard sb = mc.world.getScoreboard();
-        ScoreboardObjective obj = sb.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+    private static String getCurrentArea(Minecraft mc) {
+        if (mc.level == null) return "";
+        Scoreboard sb = mc.level.getScoreboard();
+        Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (obj == null) return "";
         StringBuilder result = new StringBuilder();
-        for (var entry : sb.getScoreboardEntries(obj)) {
-            if (entry.hidden()) continue;
+        for (var entry : sb.listPlayerScores(obj)) {
+            if (entry.isHidden()) continue;
             String name = entry.owner();
-            Team team = sb.getScoreHolderTeam(name);
+            PlayerTeam team = sb.getPlayersTeam(name);
             String raw = team != null
-                ? team.getPrefix().getString() + name + team.getSuffix().getString()
+                ? team.getPlayerPrefix().getString() + name + team.getPlayerSuffix().getString()
                 : name;
             result.append(stripCodes(raw).toLowerCase()).append(' ');
         }
@@ -439,7 +437,7 @@ public class ToolSwapper {
         if (stack.getItem() instanceof BowItem
                 || stack.getItem() instanceof CrossbowItem
                 || stack.getItem() instanceof TridentItem) return true;
-        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         if (path.contains("sword")) return true;
         // Axes and prismarine shards can be weapons or mining tools — check lore for damage stats
         if (path.endsWith("_axe") || path.equals("prismarine_shard")) return loreMentionsDamage(stack);
@@ -447,10 +445,10 @@ public class ToolSwapper {
     }
 
     private static boolean loreMentionsDamage(ItemStack stack) {
-        LoreComponent lore = stack.get(DataComponentTypes.LORE);
+        ItemLore lore = stack.get(DataComponents.LORE);
         if (lore == null) return false;
         boolean hasDamage = false;
-        for (Text line : lore.lines()) {
+        for (Component line : lore.lines()) {
             String lower = stripCodes(line.getString()).toLowerCase();
             if (lower.contains("mining speed") || lower.contains("breaking power") || lower.contains("mining fortune")) return false;
             if (lower.contains("damage")) hasDamage = true;
@@ -462,16 +460,16 @@ public class ToolSwapper {
         return s.replaceAll("§.", "");
     }
 
-    private static boolean matchesEntityPat(net.minecraft.entity.Entity entity, String pat, MinecraftClient mc) {
+    private static boolean matchesEntityPat(net.minecraft.world.entity.Entity entity, String pat, Minecraft mc) {
         return switch (pat) {
             case "monsters", "hostile", "hostiles" ->
-                entity instanceof net.minecraft.entity.mob.HostileEntity;
+                entity instanceof net.minecraft.world.entity.monster.Monster;
             case "angry", "targeting me", "targeting_me", "all angry" -> {
                 // mob.getTarget() is not synced to the client on Hypixel; use head yaw instead.
                 // Also works for player-entity NPCs that Hypixel renders as players.
                 if (entity == mc.player) yield false;
-                boolean isMobOrPlayerNpc = entity instanceof net.minecraft.entity.mob.MobEntity
-                        || entity instanceof net.minecraft.entity.player.PlayerEntity;
+                boolean isMobOrPlayerNpc = entity instanceof net.minecraft.world.entity.Mob
+                        || entity instanceof net.minecraft.world.entity.player.Player;
                 if (!isMobOrPlayerNpc) yield false;
                 if (mc.player == null) yield false;
                 double dx = mc.player.getX() - entity.getX();
@@ -479,15 +477,15 @@ public class ToolSwapper {
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 if (dist < 0.5) yield true;
                 double toPlayer = Math.toDegrees(Math.atan2(-dx, dz));
-                double diff = Math.abs(((toPlayer - entity.getHeadYaw()) % 360 + 540) % 360 - 180);
+                double diff = Math.abs(((toPlayer - entity.getYHeadRot()) % 360 + 540) % 360 - 180);
                 yield diff < 60;
             }
             case "mobs", "all mobs", "all" ->
-                entity instanceof net.minecraft.entity.mob.MobEntity;
+                entity instanceof net.minecraft.world.entity.Mob;
             case "players", "player", "player mobs" ->
-                entity instanceof net.minecraft.entity.player.PlayerEntity && entity != mc.player;
+                entity instanceof net.minecraft.world.entity.player.Player && entity != mc.player;
             default -> {
-                String tn = stripCodes(entity.getType().getName().getString()).toLowerCase();
+                String tn = stripCodes(entity.getType().getDescription().getString()).toLowerCase();
                 String dn = stripCodes(entity.getDisplayName().getString()).toLowerCase();
                 yield tn.contains(pat) || dn.contains(pat);
             }
@@ -514,9 +512,9 @@ public class ToolSwapper {
 
     private static boolean matchesItem(ItemStack stack, String pattern, boolean wildcard) {
         if (stack.isEmpty()) return false;
-        String displayName = stripCodes(stack.getName().getString()).toLowerCase();
+        String displayName = stripCodes(stack.getHoverName().getString()).toLowerCase();
         String normPat     = pattern.toLowerCase().replace('_', ' ');
-        String registryId  = Registries.ITEM.getId(stack.getItem()).toString().toLowerCase();
+        String registryId  = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase();
 
         // Always use contains for display names — Hypixel items often have decorative
         // prefix characters (e.g. "✦ Mithril Pickaxe") that would break an equals check.

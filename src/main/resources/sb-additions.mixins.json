@@ -4,8 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "PingMeasurerMixin",
+    "RenderTypeInvoker",
     "ClientPlayNetworkHandlerAccessor",
     "ClientPlayerInteractionManagerMixin",
+    "HudEditMouseMixin",
     "InvisiblePlayerLabelMixin",
     "TeleportGuardMixin",
     "TooltipScrollMixin",

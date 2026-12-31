@@ -1,11 +1,13 @@
 package com.example.sbadditions.modules;
-
 import com.example.sbadditions.SBAdditionsConfig;
+import com.example.sbadditions.EspColor;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.DeltaTracker;
 
 /**
  * Lightweight on-screen alert for brief status messages that would otherwise use the vanilla
@@ -25,7 +27,7 @@ public class StatusToast {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (ticksRemaining > 0) ticksRemaining--;
         });
-        HudRenderCallback.EVENT.register(StatusToast::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sb-additions", "status_toast"), StatusToast::render);
     }
 
     /** Shows a short-lived on-screen message near the top of the screen for
@@ -36,18 +38,24 @@ public class StatusToast {
         ticksRemaining = (int) Math.round(Math.max(0.05, SBAdditionsConfig.INSTANCE.statusToastSeconds) * 20);
     }
 
-    private static void render(DrawContext ctx, RenderTickCounter tickCounter) {
-        if (message == null || ticksRemaining <= 0) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.currentScreen != null) return;
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
+        boolean preview = (message == null || ticksRemaining <= 0) && HudDrag.editing(); // HUD Edit Mode: show so it can be moved
+        if ((message == null || ticksRemaining <= 0) && !preview) return;
+        SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.screen() != null) return;
 
-        var tr = mc.textRenderer;
+        String text = preview ? "Status Toast" : message;
+        var tr = mc.font;
         int padX = 6, padY = 4;
-        int boxW = tr.getWidth(message) + padX * 2;
-        int x = mc.getWindow().getScaledWidth() / 2 - boxW / 2;
-        int y = 30;
+        int boxW = tr.width(text) + padX * 2;
+        int boxH = tr.lineHeight + padY * 2;
+        int x = cfg.statusToastX >= 0 ? cfg.statusToastX : mc.getWindow().getGuiScaledWidth() / 2 - boxW / 2;
+        int y = cfg.statusToastY >= 0 ? cfg.statusToastY : 30;
+        int[] moved = HudDrag.handle(ctx, "status_toast", x, y, boxW, boxH);
+        if (moved != null) { cfg.statusToastX = moved[0]; cfg.statusToastY = moved[1]; x = moved[0]; y = moved[1]; }
 
-        ctx.fill(x, y, x + boxW, y + tr.fontHeight + padY * 2, 0x90000000);
-        ctx.drawText(tr, message, x + padX, y + padY, color, true);
+        ctx.fill(x, y, x + boxW, y + boxH, 0x90000000);
+        ctx.text(tr, text, x + padX, y + padY, preview ? 0xFFFFFFFF : color, true);
     }
 }

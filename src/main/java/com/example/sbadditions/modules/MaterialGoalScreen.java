@@ -1,12 +1,12 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
@@ -18,51 +18,51 @@ public class MaterialGoalScreen extends Screen {
     private static final int LIST_Y  = 40;
 
     private List<MaterialGoalTracker.Progress> progress = List.of();
-    private TextFieldWidget chainField;
-    private TextFieldWidget tierField;
-    private TextFieldWidget amountField;
+    private EditBox chainField;
+    private EditBox tierField;
+    private EditBox amountField;
 
     public MaterialGoalScreen() {
-        super(Text.literal("Material Goals"));
+        super(Component.literal("Material Goals"));
     }
 
     @Override
     protected void init() {
-        progress = MaterialGoalTracker.computeAll(MinecraftClient.getInstance());
+        progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
         int rowY = LIST_Y;
         for (int i = 0; i < progress.size(); i++) {
             int idx = i;
-            addDrawableChild(ButtonWidget.builder(Text.literal("x"), b -> removeGoal(idx))
-                .dimensions(this.width / 2 + 150, rowY, 16, ROW_H - 4)
+            addRenderableWidget(Button.builder(Component.literal("x"), b -> removeGoal(idx))
+                .bounds(this.width / 2 + 150, rowY, 16, ROW_H - 4)
                 .build());
             rowY += ROW_H;
         }
 
         int formY = rowY + 16;
-        chainField = new TextFieldWidget(textRenderer, this.width / 2 - 150, formY, 100, 20, Text.literal("chain"));
-        chainField.setPlaceholder(Text.literal("chain id"));
-        tierField = new TextFieldWidget(textRenderer, this.width / 2 - 45, formY, 90, 20, Text.literal("tier"));
-        tierField.setPlaceholder(Text.literal("tier id"));
-        amountField = new TextFieldWidget(textRenderer, this.width / 2 + 50, formY, 70, 20, Text.literal("amount"));
-        amountField.setPlaceholder(Text.literal("amount"));
-        addDrawableChild(chainField);
-        addDrawableChild(tierField);
-        addDrawableChild(amountField);
+        chainField = new EditBox(font, this.width / 2 - 150, formY, 100, 20, Component.literal("chain"));
+        chainField.setHint(Component.literal("chain id"));
+        tierField = new EditBox(font, this.width / 2 - 45, formY, 90, 20, Component.literal("tier"));
+        tierField.setHint(Component.literal("tier id"));
+        amountField = new EditBox(font, this.width / 2 + 50, formY, 70, 20, Component.literal("amount"));
+        amountField.setHint(Component.literal("amount"));
+        addRenderableWidget(chainField);
+        addRenderableWidget(tierField);
+        addRenderableWidget(amountField);
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Add Goal"), b -> addGoal())
-            .dimensions(this.width / 2 + 125, formY, 60, 20)
+        addRenderableWidget(Button.builder(Component.literal("Add Goal"), b -> addGoal())
+            .bounds(this.width / 2 + 125, formY, 60, 20)
             .build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
-            .dimensions(this.width / 2 - 50, formY + 32, 100, 20)
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
+            .bounds(this.width / 2 - 50, formY + 32, 100, 20)
             .build());
     }
 
     private void addGoal() {
-        String chain  = chainField.getText().trim();
-        String tier   = tierField.getText().trim();
-        String amount = amountField.getText().trim();
+        String chain  = chainField.getValue().trim();
+        String tier   = tierField.getValue().trim();
+        String amount = amountField.getValue().trim();
         if (chain.isEmpty() || tier.isEmpty() || amount.isEmpty()) return;
         double parsed;
         try {
@@ -72,7 +72,7 @@ public class MaterialGoalScreen extends Screen {
         }
         SBAdditionsConfig.INSTANCE.materialGoals.add(chain + " " + tier + " " + parsed);
         SBAdditionsConfig.save();
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     private void removeGoal(int index) {
@@ -80,25 +80,25 @@ public class MaterialGoalScreen extends Screen {
         if (index < 0 || index >= goals.size()) return;
         SBAdditionsConfig.INSTANCE.materialGoals.remove(index);
         SBAdditionsConfig.save();
-        this.clearAndInit();
+        this.rebuildWidgets();
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         // Recomputed every frame (not just in init()) so progress bars/numbers update live while
         // the screen stays open, instead of showing a frozen snapshot from whenever it was opened
         // until you close and reopen it. Cheap — just re-reads the accumulator, doesn't rebuild any
         // widgets — and the goal LIST itself (row count/positions, built in init()) only changes
         // through this screen's own buttons anyway, so it doesn't need to follow along.
-        progress = MaterialGoalTracker.computeAll(MinecraftClient.getInstance());
+        progress = MaterialGoalTracker.computeAll(Minecraft.getInstance());
 
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, this.width / 2, 15, 0xFFFFFFFF);
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        ctx.centeredText(font, title, this.width / 2, 15, 0xFFFFFFFF);
 
         int rowY = LIST_Y;
         if (progress.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
+            ctx.centeredText(font,
+                Component.literal("No goals yet — add one below."), this.width / 2, rowY, 0xFFAAAAAA);
         }
         for (MaterialGoalTracker.Progress p : progress) {
             int barX = this.width / 2 - 150;
@@ -113,13 +113,13 @@ public class MaterialGoalScreen extends Screen {
             int fillW = (int) (barW * p.fraction());
             int barColor = p.fraction() >= 1.0 ? 0xFF55CC55 : 0xFF3388CC;
             if (fillW > 0) ctx.fill(barX, barY, barX + fillW, barY + BAR_H, barColor);
-            ctx.drawText(textRenderer, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
+            ctx.text(font, label, barX + 4, barY + 3, 0xFFFFFFFF, true);
 
             rowY += ROW_H;
         }
 
         int formY = rowY + 2;
-        ctx.drawText(textRenderer, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
+        ctx.text(font, "Available chains: " + availableChains(), this.width / 2 - 150, formY, 0xFFAAAAAA, false);
     }
 
     private String availableChains() {
@@ -139,7 +139,7 @@ public class MaterialGoalScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

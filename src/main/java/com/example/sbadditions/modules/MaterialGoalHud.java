@@ -1,10 +1,10 @@
 package com.example.sbadditions.modules;
 
 import com.example.sbadditions.SBAdditionsConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.DeltaTracker;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -22,7 +22,7 @@ public class MaterialGoalHud {
 
     @SuppressWarnings("deprecation")
     public static void init() {
-        HudRenderCallback.EVENT.register(MaterialGoalHud::render);
+        HudElementRegistry.addLast(net.minecraft.resources.Identifier.fromNamespaceAndPath("sb-additions", "material_goal_hud"), MaterialGoalHud::render);
     }
 
     /** Common shape for a single HUD row, whichever goal category it came from — see
@@ -30,18 +30,18 @@ public class MaterialGoalHud {
      *  chain/tier-based one instead of being shoehorned into that model. */
     private record HudRow(String label, double fraction) {}
 
-    private static void render(DrawContext ctx, RenderTickCounter renderTickCounter) {
+    private static void render(GuiGraphicsExtractor ctx, DeltaTracker renderTickCounter) {
         SBAdditionsConfig cfg = SBAdditionsConfig.INSTANCE;
         if (!cfg.materialGoalsHudEnabled) return;
         if (cfg.materialGoals.isEmpty() && cfg.statGoals.isEmpty()) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
         List<MaterialGoalTracker.Progress> materialProgress = MaterialGoalTracker.computeAll(mc);
         List<StatGoalTracker.Progress> statProgress = StatGoalTracker.computeAll();
         if (materialProgress.isEmpty() && statProgress.isEmpty()) return;
 
-        var tr = mc.textRenderer;
+        var tr = mc.font;
         float scale = cfg.materialGoalsHudScale <= 0 ? 1.0f : cfg.materialGoalsHudScale;
         int padX = 5, padY = 4;
 
@@ -57,18 +57,18 @@ public class MaterialGoalHud {
         }
 
         int innerW = BAR_W;
-        for (var row : rows) innerW = Math.max(innerW, tr.getWidth(row.label()));
+        for (var row : rows) innerW = Math.max(innerW, tr.width(row.label()));
         int boxW = innerW + padX * 2;
-        int boxH = ROW_H * rows.size() + padY * 2 + tr.fontHeight * rows.size();
+        int boxH = ROW_H * rows.size() + padY * 2 + tr.lineHeight * rows.size();
         int scaledW = (int) (boxW * scale);
         int scaledH = (int) (boxH * scale);
 
-        if (cfg.hudEditMode && mc.currentScreen == null) {
-            long    win  = mc.getWindow().getHandle();
+        if (cfg.hudEditMode && mc.gui.screen() == null) {
+            long    win  = mc.getWindow().handle();
             boolean down = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            double  sc   = mc.getWindow().getScaleFactor();
-            int     mx   = (int) (mc.mouse.getX() / sc);
-            int     my   = (int) (mc.mouse.getY() / sc);
+            double  sc   = mc.getWindow().getGuiScale();
+            int     mx   = (int) (mc.mouseHandler.xpos() / sc);
+            int     my   = (int) (mc.mouseHandler.ypos() / sc);
 
             boolean over = mx >= cfg.materialGoalsHudX && mx <= cfg.materialGoalsHudX + scaledW
                         && my >= cfg.materialGoalsHudY && my <= cfg.materialGoalsHudY + scaledH;
@@ -79,8 +79,8 @@ public class MaterialGoalHud {
                     dragOffsetY = my - cfg.materialGoalsHudY;
                     dragging    = true;
                 }
-                int sw = mc.getWindow().getScaledWidth();
-                int sh = mc.getWindow().getScaledHeight();
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
                 cfg.materialGoalsHudX = Math.max(0, Math.min(sw - scaledW, (int) (mx - dragOffsetX)));
                 cfg.materialGoalsHudY = Math.max(0, Math.min(sh - scaledH, (int) (my - dragOffsetY)));
             } else if (!down && dragging) {
@@ -91,17 +91,17 @@ public class MaterialGoalHud {
 
         // Render at local (0,0)-relative coordinates under a translate+scale transform, so the
         // whole box — including text — scales uniformly instead of just the pixel constants.
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(cfg.materialGoalsHudX, cfg.materialGoalsHudY);
-        ctx.getMatrices().scale(scale);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(cfg.materialGoalsHudX, cfg.materialGoalsHudY);
+        ctx.pose().scale(scale);
 
         ctx.fill(0, 0, boxW, boxH, 0x90000000);
 
         int rowY = padY;
         for (var row : rows) {
             String label = row.label() + " (" + (int) (row.fraction() * 100) + "%)";
-            ctx.drawText(tr, label, padX, rowY, 0xFFFFFFFF, true);
-            rowY += tr.fontHeight + 1;
+            ctx.text(tr, label, padX, rowY, 0xFFFFFFFF, true);
+            rowY += tr.lineHeight + 1;
 
             int barX = padX;
             int barY = rowY;
@@ -112,7 +112,7 @@ public class MaterialGoalHud {
             rowY += BAR_H + 3;
         }
 
-        ctx.getMatrices().popMatrix();
+        ctx.pose().popMatrix();
     }
 
     private static String fmt(double v) {
